@@ -3,6 +3,7 @@ from fastapi import FastAPI, Depends, Request
 
 from app.core.embedder import FastTextEmbedder
 from app.services.embed_service import EmbedService
+from app.services.similarity import SimilarityCalculator
 
 
 MODEL_PATH = "models/cc.en.300.bin"
@@ -30,3 +31,10 @@ def get_embed_service(request: Request) -> EmbedService:
 @app.get("/embed")
 def embed(text: str, service: EmbedService = Depends(get_embed_service)):
     return {"vector": service.embed_text(text)}
+
+
+@app.get("/similarity")
+def similarity(a: str, b: str, service: EmbedService = Depends(get_embed_service)):
+    embededA = service.embed_text(a)
+    embededB = service.embed_text(b)
+    return {"similarity": SimilarityCalculator.cosine_similarity(embededA, embededB)}
