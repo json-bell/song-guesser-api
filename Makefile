@@ -1,4 +1,5 @@
 ENV ?= dev
+PYTHON := .venv/bin/python
 
 .PHONY: venv install install-precommit start test lint check freeze
 
@@ -8,13 +9,16 @@ ENV ?= dev
 
 venv: ## Create virtual environment
 	python3 -m venv .venv
-	.venv/bin/python -m pip install --upgrade pip wheel
+	$(PYTHON) -m pip install --upgrade pip wheel
 
 install: ## Install dependencies
 	.venv/bin/pip install -r requirements.txt
 
 install-precommit: ## Install pre-commit hooks
 	pre-commit install
+
+download-model:
+	$(PYTHON) scripts/download_model.py 
 
 # ------------------------
 # Run & test

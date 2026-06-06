@@ -1,8 +1,32 @@
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Depends, Request
 
-app = FastAPI(title="Song Guesser")
+from app.core.embedder import FastTextEmbedder
+from app.services.embed_service import EmbedService
 
 
-@app.get("/")
-def root():
-    return {"status": "running"}
+MODEL_PATH = "models/cc.en.300.bin"
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    embedder = FastTextEmbedder(MODEL_PATH)
+    app.state.embed_service = EmbedService(embedder)
+
+    yield
+
+    # cleanup (optional)
+    pass
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+# ---- dependency ----
+def get_embed_service(request: Request) -> EmbedService:
+    return request.app.state.embed_service
+
+
+@app.get("/embed")
+def embed(text: str, service: EmbedService = Depends(get_embed_service)):
+    return {"vector": service.embed_text(text)}
