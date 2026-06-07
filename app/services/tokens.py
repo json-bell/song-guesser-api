@@ -1,4 +1,4 @@
-from typing import List, Literal
+from typing import List, Literal, Any
 from enum import Enum, unique
 import re
 from dataclasses import dataclass
@@ -65,6 +65,13 @@ class TokenFactory:
             return FormatToken(id, text)
         else:
             return WordToken.fromText(id, text, self.embedder)
+
+    @staticmethod
+    def from_dict(dict: dict[str, Any]):
+        if dict["type"] == TokenType.WORD:
+            return WordToken(**dict)
+
+        return FormatToken(**dict)
 
 
 class WordMapper:
