@@ -29,12 +29,28 @@ class WordToken:
 
         return cls(id, text, normalised, embedding)
 
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "text": self.text,
+            "normalised": self.normalised,
+            "embedding": self.embedding,
+            "type": self.type,
+        }
+
 
 @dataclass
 class FormatToken:
     id: int
     text: str
     type: Literal[TokenType.FORMATTING] = TokenType.FORMATTING
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "text": self.text,
+            "type": self.type,
+        }
 
 
 type Token = WordToken | FormatToken

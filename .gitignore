@@ -14,3 +14,7 @@ __pycache__/
 
 # Model for local development server
 models/
+
+
+# ~150 thousand-ish lines of JSON per song isn't suitable for git
+app/data/parsed-songs/

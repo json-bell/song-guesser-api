@@ -12,7 +12,7 @@ def fetch_and_save(id: str):
 
     data = response.json()
 
-    output_dir = os.path.join("app", "data", "songs")
+    output_dir = os.path.join("app", "data", "raw-songs")
     os.makedirs(output_dir, exist_ok=True)
 
     output_path = os.path.join(output_dir, f"{id}.json")
@@ -25,7 +25,7 @@ def fetch_and_save(id: str):
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("Usage: python script.py <id>")
+        print("Usage: python scripts/download-lyrics.py <id>")
         sys.exit(1)
 
     id = sys.argv[1]
