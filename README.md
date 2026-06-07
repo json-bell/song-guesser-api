@@ -2,6 +2,10 @@
 
 A semantic lyric guessing game inspired by Pedantle. Players guess words, and the system reveals lyrics/hints based on semantic similarity between guessed words and lyric tokens, aiming to guess the song
 
+# Lyric Sources:
+
+Taylor Swift: https://taylor-swift-api.sarbo.workers.dev/ (songs from /songs, lyrics from /lyrics/:songId)
+
 ## 🎯 Concept
 
 Players are shown hidden song lyrics. As the player guesses words, the game uses word embeddings (FastText) to compute semantic similarity between guesses and lyric words, hinting close matches and revealing exact ones.
