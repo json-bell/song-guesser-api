@@ -38,6 +38,9 @@ class WordToken:
             "type": self.type,
         }
 
+    def to_layout_dict(self):
+        return {"tokenId": self.id, "type": TokenType.WORD, "len": len(self.text)}
+
 
 @dataclass
 class FormatToken:
@@ -51,6 +54,9 @@ class FormatToken:
             "text": self.text,
             "type": self.type,
         }
+
+    def to_layout_dict(self):
+        return self.to_dict()
 
 
 type Token = WordToken | FormatToken

@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, Request
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.embedder import FastTextEmbedder
 from app.services.embed_service import EmbedService
@@ -7,7 +8,6 @@ from app.services.similarity import SimilarityCalculator
 
 from app.services.tokens import LyricConverter
 from app.services.song import Song
-from app.services.tokens import TokenFactory
 
 
 MODEL_PATH = "models/cc.en.300.bin"
@@ -25,6 +25,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 # ---- dependency ----
@@ -50,6 +58,12 @@ def tokens(songId: int, service: EmbedService = Depends(get_embed_service)):
     return {"tokens": tokens}
 
 
+@app.get("/start")
+def start(songId: int):
+    layout = Song(songId).get_layout_dict()
+    return {**layout}
+
+
 @app.get("/guess")
 def guess(
     songId: int,
@@ -57,8 +71,7 @@ def guess(
     threshold: float = 0.7,
     service: EmbedService = Depends(get_embed_service),
 ):
-
-    tokens = [TokenFactory.from_dict(t) for t in Song(songId).tokens]
+    tokens = Song(songId).tokens
     similarity_result = SimilarityCalculator(threshold, service).find_similarities(
         tokens, guess
     )
