@@ -12,7 +12,7 @@ def fetch_and_save(id: str):
 
     data = response.json()
 
-    output_dir = os.path.join("app", "data", "raw-songs")
+    output_dir = os.path.join("data", "songs")
     os.makedirs(output_dir, exist_ok=True)
 
     output_path = os.path.join(output_dir, f"{id}.json")

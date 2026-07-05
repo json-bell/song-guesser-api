@@ -50,3 +50,24 @@ pip install -r requirements.txt
 # Run dev server
 # TBC
 ```
+
+## Seeding
+
+### Re-downloading songs
+
+Raw songs + lyrics are persisted in the repository in `./data/songs` - we do this because of the 3rd party dependency on the below URL to ensure CI/CD isn't relying on external data, and since we're only talking about an order of ~200 songs with ~2000 characters in each file (~500KB, negligible in git)
+
+Uses external API https://taylor-swift-api.sarbo.workers.dev/ - may throw a 429 depending on rate.
+
+Delete the existing code (execute once at the start of the re-download):
+
+```bash
+# Delete existing directory
+rm  -r ./data/songs
+```
+
+Then fetch songs, repeating as necessary with any 429 errors (skips already-downloaded songs):
+
+```bash
+make download-songs
+```

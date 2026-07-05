@@ -20,6 +20,9 @@ install-precommit: ## Install pre-commit hooks
 download-model:
 	$(PYTHON) scripts/download_model.py 
 
+download-songs:
+	${PYTHON} -m scripts.download_all_songs
+
 # ------------------------
 # Run & test
 # ------------------------
