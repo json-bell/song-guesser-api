@@ -24,6 +24,22 @@ download-songs:
 	${PYTHON} -m scripts.download_all_songs
 
 # ------------------------
+# Database
+# ------------------------
+
+init-db:
+	$(PYTHON) -m scripts.init_db
+
+seed:
+	$(PYTHON) -m scripts.import_all_songs
+
+reset-db:
+	psql $(DATABASE_URL) -c "DROP DATABASE IF EXISTS swiftle WITH (FORCE);"
+	createdb swiftle
+	make init-db
+	make seed
+
+# ------------------------
 # Run & test
 # ------------------------
 

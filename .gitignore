@@ -12,8 +12,8 @@ __pycache__/
 # IDEs
 .vscode/
 
-# Model for local development server
-models/
+# FastText Model for local development server
+/models/
 
 
 # ~150 thousand-ish lines of JSON per song isn't suitable for git

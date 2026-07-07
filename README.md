@@ -38,7 +38,11 @@ Example flow:
 
 ## How to run
 
-Locally:
+### Locally
+
+Requirements:
+
+- psql
 
 ```bash
 # Set up python env
@@ -47,8 +51,14 @@ source .venv/bin/activate
 # Install requirements
 pip install -r requirements.txt
 
+# create local .env
+echo "DATABASE_URL=<your_database_url>"> .env
+
+# seed songs
+make reset-db
+
 # Run dev server
-# TBC
+make start
 ```
 
 ## Seeding

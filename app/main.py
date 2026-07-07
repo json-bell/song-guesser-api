@@ -2,26 +2,18 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.core.embedder import FastTextEmbedder
-from app.services.embed_service import EmbedService
+from app.services.embedder import FastTextEmbedder, EmbedService
 from app.services.similarity import SimilarityCalculator
 
-from app.services.tokens import LyricConverter
 from app.services.song import Song
-
-
-MODEL_PATH = "models/cc.en.300.bin"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    embedder = FastTextEmbedder(MODEL_PATH)
+    embedder = FastTextEmbedder()
     app.state.embed_service = EmbedService(embedder)
 
     yield
-
-    # cleanup (optional)
-    pass
 
 
 app = FastAPI(lifespan=lifespan)
@@ -52,10 +44,10 @@ def similarity(a: str, b: str, service: EmbedService = Depends(get_embed_service
     return {"similarity": SimilarityCalculator.cosine_similarity(embededA, embededB)}
 
 
-@app.get("/tokens")
-def tokens(songId: int, service: EmbedService = Depends(get_embed_service)):
-    tokens = LyricConverter(service).song_id_to_tokens(songId)
-    return {"tokens": tokens}
+# @app.get("/tokens")
+# def tokens(songId: int, service: EmbedService = Depends(get_embed_service)):
+#     tokens = LyricConverter(service).song_id_to_tokens(songId)
+#     return {"tokens": tokens}
 
 
 @app.get("/start")

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from typing import List
 from app.services.tokens import Token, WordMapper, TokenType
-from app.services.embed_service import EmbedService
+from app.services.embedder import EmbedService
 
 
 @dataclass
@@ -53,14 +53,15 @@ class SimilarityCalculator:
             # Check for correct guess
             # TODO - lemma logic / "close enough to reveal"
             if normalised_guess == t.normalised:  # OR normalised_guess = t.lemma
-                correct.append(CorrectGuess(t.id, guess, t.text))
+                correct.append(CorrectGuess(t.token_index, guess, t.text))
                 continue
 
             # Check for close guess
-            cos_sim = self.cosine_similarity(t.embedding, guess_embedding)
+            token_embedding = self.embedder.embed_text(normalised_guess)
+            cos_sim = self.cosine_similarity(token_embedding, guess_embedding)
             if cos_sim < self.close_threshold:
                 continue
 
-            similarities.append(Similarity(t.id, guess, cos_sim))
+            similarities.append(Similarity(t.token_index, guess, cos_sim))
 
         return SimilarityResult(similarities, correct)
