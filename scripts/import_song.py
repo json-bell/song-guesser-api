@@ -4,6 +4,7 @@ from app.db import SessionLocal
 
 from app.services.tokens import TokenFactory, TokenType
 
+from app.services.lemma import get_lemma
 from app.services.embedder import FastTextEmbedder, EmbedService
 
 EMBED_SERVICE = EmbedService(FastTextEmbedder())
@@ -56,22 +57,40 @@ def import_song(title: str, lyrics: str, external_song_id: str) -> None:
             ).scalar_one_or_none()
 
             if vocab_id is None:
-                embedding = EMBED_SERVICE.embed_text(token.normalised)
+                lemma = get_lemma(token.normalised)
+                lemma_id = session.execute(
+                    text("""
+                        INSERT INTO lemmas(
+                            lemma
+                        )
+                        VALUES(
+                            :lemma
+                        )
+                        RETURNING id
+                    """),
+                    {
+                        "lemma": lemma,
+                    },
+                ).scalar_one()
 
+                embedding = EMBED_SERVICE.embed_text(token.normalised)
                 vocab_id = session.execute(
                     text("""
                         INSERT INTO vocabulary_words(
                             normalised_word,
+                            lemma_id,
                             embedding
                         )
                         VALUES(
                             :word,
+                            :lemma_id,
                             :embedding
                         )
                         RETURNING id
                     """),
                     {
                         "word": token.normalised,
+                        "lemma_id": lemma_id,
                         "embedding": embedding,
                     },
                 ).scalar_one()
