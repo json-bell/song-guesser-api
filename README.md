@@ -43,6 +43,12 @@ Example flow:
 Requirements:
 
 - psql
+- corresponding pgvector - installed with
+
+```bash
+sudo apt-get update
+sudo apt-get install postgresql-16-pgvector
+```
 
 ```bash
 # Set up python env

@@ -1,0 +1,60 @@
+from typing import Literal
+
+from pydantic import BaseModel
+
+
+TokenType = Literal["word", "formatting"]
+
+
+class LayoutToken(BaseModel):
+    """
+    Safe token representation sent to frontend.
+
+    Word tokens:
+        - expose length only
+
+    Formatting tokens:
+        - expose their content
+    """
+
+    token_id: int
+    token_type: TokenType
+
+    length: int | None = None
+    content: str | None = None
+
+
+class GameStartResponse(BaseModel):
+    song_id: int
+    title: str
+    tokens: list[LayoutToken]
+
+
+class GuessRequest(BaseModel):
+    song_id: int
+    guessed_word: str
+
+
+class SimilarityMatch(BaseModel):
+    """
+    A word position that crossed the similarity threshold.
+    """
+
+    token_id: int
+    similarity: float
+
+
+class Reveal(BaseModel):
+    """
+    A word that has passed the reveal threshold.
+    """
+
+    token_id: int
+    text: str
+
+
+class GuessResponse(BaseModel):
+    guess: str
+
+    similarities: list[SimilarityMatch]
+    reveals: list[Reveal]

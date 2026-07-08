@@ -1,71 +1,42 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Depends, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.services.embedder import FastTextEmbedder, EmbedService
-from app.services.similarity import SimilarityCalculator
-
-from app.services.song import Song
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    embedder = FastTextEmbedder()
-    app.state.embed_service = EmbedService(embedder)
-
-    yield
+from app.api.game.router import router as game_router
+from app.api.health.router import router as health_router
 
 
-app = FastAPI(lifespan=lifespan)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+from app.exceptions.handlers import register_exception_handlers
 
 
-# ---- dependency ----
-def get_embed_service(request: Request) -> EmbedService:
-    return request.app.state.embed_service
+def create_application() -> FastAPI:
 
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        embedder = FastTextEmbedder()
+        app.state.embed_service = EmbedService(embedder)
 
-@app.get("/embed")
-def embed(text: str, service: EmbedService = Depends(get_embed_service)):
-    return {"vector": service.embed_text(text)}
+        yield
 
+    app = FastAPI(lifespan=lifespan, title="Song Guesser API")
 
-@app.get("/similarity")
-def similarity(a: str, b: str, service: EmbedService = Depends(get_embed_service)):
-    embededA = service.embed_text(a)
-    embededB = service.embed_text(b)
-    return {"similarity": SimilarityCalculator.cosine_similarity(embededA, embededB)}
-
-
-# @app.get("/tokens")
-# def tokens(songId: int, service: EmbedService = Depends(get_embed_service)):
-#     tokens = LyricConverter(service).song_id_to_tokens(songId)
-#     return {"tokens": tokens}
-
-
-@app.get("/start")
-def start(songId: int):
-    layout = Song(songId).get_layout_dict()
-    return {**layout}
-
-
-@app.get("/guess")
-def guess(
-    songId: int,
-    guess: str,
-    threshold: float = 0.7,
-    service: EmbedService = Depends(get_embed_service),
-):
-    tokens = Song(songId).tokens
-    similarity_result = SimilarityCalculator(threshold, service).find_similarities(
-        tokens, guess
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:3000"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
     )
 
-    return similarity_result
+    register_exception_handlers(app)
+
+    app.include_router(game_router)
+    app.include_router(health_router)
+
+    return app
+
+
+app = create_application()
