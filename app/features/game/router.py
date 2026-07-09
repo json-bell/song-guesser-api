@@ -5,7 +5,7 @@ from fastapi import (
 
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_db, get_embed_service
+from app.infra.dependencies import get_db, get_embed_service
 
 from . import schemas, service
 

@@ -1,11 +1,11 @@
 from sqlalchemy import text
 
-from app.db import SessionLocal
+from app.infra.db import SessionLocal
 
-from app.services.tokens import TokenFactory, TokenType
+from app.language.tokens import TokenType, Tokeniser
 
-from app.services.lemma import get_lemma
-from app.services.embedder import FastTextEmbedder, EmbedService
+from app.language.lemmatiser import get_lemma
+from app.language.embedder import FastTextEmbedder, EmbedService
 
 EMBED_SERVICE = EmbedService(FastTextEmbedder())
 
@@ -37,7 +37,7 @@ def import_song(title: str, lyrics: str, external_song_id: str) -> None:
         {"title": title, "lyrics": lyrics, "external_song_id": external_song_id},
     ).scalar_one()
 
-    tokens = TokenFactory.lyrics_to_tokens(lyrics)
+    tokens = Tokeniser.tokenise_lyrics(lyrics)
 
     for token in tokens:
         vocab_id = None

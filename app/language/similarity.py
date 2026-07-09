@@ -1,6 +1,6 @@
 from numpy import dot, array
 from numpy.linalg import norm
-from app.services.embedder import Embedding
+from app.language.embedder import Embedding
 
 
 def cosine_similarity(

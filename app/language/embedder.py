@@ -7,16 +7,20 @@ type Embedding = List[float]
 
 # Define the boundary interface using a Protocol
 class TextEmbedder(Protocol):
+    model_name: str
+
     def embed(self, text: str) -> Embedding: ...
 
 
 # 2. Implement the concrete class
-DEFAULT_MODEL_PATH = "models/cc.en.300.bin"
+DEFAULT_MODEL = "cc.en.300.bin"
 
 
 class FastTextEmbedder:
-    def __init__(self, model_path: str = DEFAULT_MODEL_PATH) -> None:
+    def __init__(self, model_name: str = DEFAULT_MODEL) -> None:
         # Fasttext returns an 'Any' type object here
+        self.model_name = model_name
+        model_path = f"models/{model_name}"
         self._model = fasttext.load_model(model_path)
 
     def embed(self, text: str) -> Embedding:
@@ -30,6 +34,7 @@ class EmbedService:
     # Accept anything that adheres to the TextEmbedder protocol
     def __init__(self, embedder: TextEmbedder) -> None:
         self._embedder = embedder
+        self.model_name = embedder.model_name
 
     def embed_text(self, text: str) -> Embedding:
         cleaned = text.strip().lower()

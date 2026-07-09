@@ -1,7 +1,7 @@
-from typing import List, Literal, Any
+from typing import List, Any, Literal
 from enum import Enum, unique
 from dataclasses import dataclass
-from app.services.words import WordMapper
+from app.language.words import normalise, is_word, split_text
 
 
 @unique
@@ -18,8 +18,8 @@ class WordToken:
     type: Literal[TokenType.WORD] = TokenType.WORD
 
     @classmethod
-    def fromText(cls, token_index, text) -> "WordToken":
-        normalised = WordMapper.normalise(text)
+    def from_text(cls, token_index, text) -> "WordToken":
+        normalised = normalise(text)
 
         return cls(token_index, text, normalised)
 
@@ -59,20 +59,20 @@ class FormatToken:
 type Token = WordToken | FormatToken
 
 
-class TokenFactory:
+class Tokeniser:
     @staticmethod
-    def fromText(token_index: int, text: str) -> Token:
-        if not WordMapper.isWord(text):
+    def from_text(token_index: int, text: str) -> Token:
+        if not is_word(text):
             return FormatToken(token_index, text)
         else:
-            return WordToken.fromText(token_index, text)
+            return WordToken.from_text(token_index, text)
 
     @staticmethod
-    def lyrics_to_tokens(text: str) -> List[Token]:
-        rawTokens = WordMapper.split_text(text)
+    def tokenise_lyrics(text: str) -> List[Token]:
+        rawTokens = split_text(text)
 
         tokens: List[Token] = [
-            TokenFactory.fromText(token_index, text)
+            Tokeniser.from_text(token_index, text)
             for token_index, text in enumerate(rawTokens)
         ]
 

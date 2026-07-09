@@ -1,6 +1,6 @@
 import pytest
 
-from app.services.words import WordMapper
+from app.language.words import normalise, is_word, split_text
 
 
 class TestNormalise:
@@ -17,7 +17,7 @@ class TestNormalise:
         ],
     )
     def test_normalise(self, text, expected):
-        assert WordMapper.normalise(text) == expected
+        assert normalise(text) == expected
 
 
 class TestIsWord:
@@ -33,7 +33,7 @@ class TestIsWord:
         ],
     )
     def test_valid_words(self, text):
-        assert WordMapper.isWord(text)
+        assert is_word(text)
 
     @pytest.mark.parametrize(
         "text",
@@ -49,24 +49,24 @@ class TestIsWord:
         ],
     )
     def test_invalid_words(self, text):
-        assert not WordMapper.isWord(text)
+        assert not is_word(text)
 
 
 class TestSplitText:
     def test_single_word(self):
-        assert WordMapper.split_text("hello") == ["hello"]
+        assert split_text("hello") == ["hello"]
 
     def test_only_formatting(self):
-        assert WordMapper.split_text("...") == ["..."]
+        assert split_text("...") == ["..."]
 
     def test_words_separated_by_space(self):
-        assert WordMapper.split_text("hello world") == [
+        assert split_text("hello world") == [
             "hello",
             "world",
         ]
 
     def test_excludes_single_spaces(self):
-        assert WordMapper.split_text("One two three four five six seven") == [
+        assert split_text("One two three four five six seven") == [
             "One",
             "two",
             "three",
@@ -77,7 +77,7 @@ class TestSplitText:
         ]
 
     def test_punctuation(self):
-        assert WordMapper.split_text("Hello, world!") == [
+        assert split_text("Hello, world!") == [
             "Hello",
             ", ",
             "world",
@@ -85,21 +85,21 @@ class TestSplitText:
         ]
 
     def test_newlines(self):
-        assert WordMapper.split_text("Hello\nworld") == [
+        assert split_text("Hello\nworld") == [
             "Hello",
             "\n",
             "world",
         ]
 
     def test_multiple_spaces(self):
-        assert WordMapper.split_text("Hello   world") == [
+        assert split_text("Hello   world") == [
             "Hello",
             "   ",
             "world",
         ]
 
     def test_complex_example(self):
-        assert WordMapper.split_text("Hello, world! How are you?") == [
+        assert split_text("Hello, world! How are you?") == [
             "Hello",
             ", ",
             "world",
@@ -111,21 +111,21 @@ class TestSplitText:
         ]
 
     def test_empty_string(self):
-        assert WordMapper.split_text("") == []
+        assert split_text("") == []
 
     def test_leading_formatting(self):
-        assert WordMapper.split_text("...Hello") == [
+        assert split_text("...Hello") == [
             "...",
             "Hello",
         ]
 
     def test_trailing_formatting(self):
-        assert WordMapper.split_text("Hello...") == [
+        assert split_text("Hello...") == [
             "Hello",
             "...",
         ]
 
     def test_only_whitespace(self):
-        assert WordMapper.split_text("   \n\t") == [
+        assert split_text("   \n\t") == [
             "   \n\t",
         ]

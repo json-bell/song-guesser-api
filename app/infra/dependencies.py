@@ -2,8 +2,8 @@ from fastapi import Request
 
 from collections.abc import Generator
 
-from app.services.embedder import EmbedService
-from app.db import SessionLocal
+from app.language.embedder import EmbedService
+from app.infra.db import SessionLocal
 
 
 def get_embed_service(request: Request) -> EmbedService:

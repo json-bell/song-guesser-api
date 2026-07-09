@@ -2,7 +2,7 @@ from pathlib import Path
 
 from sqlalchemy import text
 
-from app.db import engine
+from app.infra.db import engine
 
 
 def main() -> None:

@@ -2,7 +2,7 @@ from pgvector.psycopg2 import register_vector  # type: ignore[import-untyped]
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
-from app.settings import settings
+from app.infra.settings import settings
 
 engine = create_engine(
     settings.database_url,

@@ -9,11 +9,12 @@ from .schemas import (
     Reveal,
 )
 
-from app.services.embedder import EmbedService
-from app.services.words import WordMapper
-from app.services.similarity import cosine_similarity
+from app.language.embedder import EmbedService
+from app.language.words import normalise
 
-from app.exceptions.errors import SongNotFoundError
+from app.language.similarity import cosine_similarity
+
+from app.infra.exceptions.errors import SongNotFoundError
 
 
 def get_song_structure(
@@ -101,7 +102,7 @@ def calculate_word_similarity(
     REVEAL_THRESHOLD: float,
 ) -> GuessResponse:
 
-    normalised_guess = WordMapper.normalise(guess)
+    normalised_guess = normalise(guess)
 
     guess_embedding = embed_service.embed_text(normalised_guess)
 

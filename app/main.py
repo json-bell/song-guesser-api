@@ -2,14 +2,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.services.embedder import FastTextEmbedder, EmbedService
+from app.language.embedder import FastTextEmbedder, EmbedService
 
 
-from app.api.game.router import router as game_router
-from app.api.health.router import router as health_router
+from app.features.game.router import router as game_router
+from app.features.health.router import router as health_router
 
 
-from app.exceptions.handlers import register_exception_handlers
+from app.infra.exceptions.handlers import register_exception_handlers
 
 
 def create_application() -> FastAPI:

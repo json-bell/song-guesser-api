@@ -1,5 +1,5 @@
 import json
-from app.services.tokens import Token, TokenFactory
+from app.language.tokens import Token, Tokeniser
 from typing import List
 import re
 
@@ -14,7 +14,7 @@ class Song:
         with open(file_path, "r", encoding="utf-8") as f:
             data = json.load(f)
 
-            return [TokenFactory.from_dict(t) for t in data["tokens"]]
+            return [Tokeniser.from_dict(t) for t in data["tokens"]]
 
     @property
     def title(self) -> str:
