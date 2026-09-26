@@ -6,7 +6,7 @@ class TestWordToken:
         token = WordToken.from_text(3, "Hello!")
 
         assert token.token_index == 3
-        assert token.text == "Hello!"
+        assert token.content == "Hello!"
         assert token.normalised == "hello"
         assert token.type == TokenType.WORD
 
@@ -15,7 +15,7 @@ class TestWordToken:
 
         assert token.to_dict() == {
             "token_index": 1,
-            "text": "Hello",
+            "content": "Hello",
             "normalised": "hello",
             "type": TokenType.WORD,
         }
@@ -26,7 +26,7 @@ class TestWordToken:
         assert token.to_layout_dict() == {
             "token_index": 2,
             "type": TokenType.WORD,
-            "len": 5,
+            "length": 5,
         }
 
 
@@ -36,7 +36,7 @@ class TestFormatToken:
 
         assert token.to_dict() == {
             "token_index": 4,
-            "text": ", ",
+            "content": ", ",
             "type": TokenType.FORMATTING,
         }
 
@@ -52,7 +52,7 @@ class TestTokeniser:
 
         assert isinstance(token, WordToken)
         assert token.token_index == 0
-        assert token.text == "Hello"
+        assert token.content == "Hello"
         assert token.normalised == "hello"
 
     def test_from_text_formatting(self):
@@ -60,7 +60,7 @@ class TestTokeniser:
 
         assert isinstance(token, FormatToken)
         assert token.token_index == 1
-        assert token.text == ", "
+        assert token.content == ", "
 
     def test_tokenise_lyrics_only_words_and_spaces(self):
         tokens = Tokeniser.tokenise_lyrics("Hello world")
@@ -68,10 +68,10 @@ class TestTokeniser:
         assert len(tokens) == 2
 
         assert isinstance(tokens[0], WordToken)
-        assert tokens[0].text == "Hello"
+        assert tokens[0].content == "Hello"
 
         assert isinstance(tokens[1], WordToken)
-        assert tokens[1].text == "world"
+        assert tokens[1].content == "world"
 
     def test_tokenise_lyrics_formatting(self):
         tokens = Tokeniser.tokenise_lyrics("Hello, world!")
@@ -79,16 +79,16 @@ class TestTokeniser:
         assert len(tokens) == 4
 
         assert isinstance(tokens[0], WordToken)
-        assert tokens[0].text == "Hello"
+        assert tokens[0].content == "Hello"
 
         assert isinstance(tokens[1], FormatToken)
-        assert tokens[1].text == ", "
+        assert tokens[1].content == ", "
 
         assert isinstance(tokens[2], WordToken)
-        assert tokens[2].text == "world"
+        assert tokens[2].content == "world"
 
         assert isinstance(tokens[3], FormatToken)
-        assert tokens[3].text == "!"
+        assert tokens[3].content == "!"
 
     def test_tokenise_lyrics_complex(self):
         tokens = Tokeniser.tokenise_lyrics("Hello, world! How are you?")
@@ -108,7 +108,7 @@ class TestTokeniser:
 
         for token, (expected_type, expected_text) in zip(tokens, expected):
             assert isinstance(token, expected_type)
-            assert token.text == expected_text
+            assert token.content == expected_text
 
     def test_from_dict_word(self):
         original = WordToken(0, "Hello", "hello")

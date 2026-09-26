@@ -13,20 +13,20 @@ class TokenType(str, Enum):
 @dataclass
 class WordToken:
     token_index: int
-    text: str
+    content: str
     normalised: str
     type: Literal[TokenType.WORD] = TokenType.WORD
 
     @classmethod
-    def from_text(cls, token_index, text) -> "WordToken":
-        normalised = normalise(text)
+    def from_text(cls, token_index, content) -> "WordToken":
+        normalised = normalise(content)
 
-        return cls(token_index, text, normalised)
+        return cls(token_index, content, normalised)
 
     def to_dict(self):
         return {
             "token_index": self.token_index,
-            "text": self.text,
+            "content": self.content,
             "normalised": self.normalised,
             "type": self.type,
         }
@@ -35,20 +35,20 @@ class WordToken:
         return {
             "token_index": self.token_index,
             "type": TokenType.WORD,
-            "len": len(self.text),
+            "length": len(self.content),
         }
 
 
 @dataclass
 class FormatToken:
     token_index: int
-    text: str
+    content: str
     type: Literal[TokenType.FORMATTING] = TokenType.FORMATTING
 
     def to_dict(self):
         return {
             "token_index": self.token_index,
-            "text": self.text,
+            "content": self.content,
             "type": self.type,
         }
 
@@ -61,19 +61,19 @@ type Token = WordToken | FormatToken
 
 class Tokeniser:
     @staticmethod
-    def from_text(token_index: int, text: str) -> Token:
-        if not is_word(text):
-            return FormatToken(token_index, text)
+    def from_text(token_index: int, content: str) -> Token:
+        if not is_word(content):
+            return FormatToken(token_index, content)
         else:
-            return WordToken.from_text(token_index, text)
+            return WordToken.from_text(token_index, content)
 
     @staticmethod
-    def tokenise_lyrics(text: str) -> List[Token]:
-        rawTokens = split_text(text)
+    def tokenise_lyrics(lyrics: str) -> List[Token]:
+        rawTokens = split_text(lyrics)
 
         tokens: List[Token] = [
-            Tokeniser.from_text(token_index, text)
-            for token_index, text in enumerate(rawTokens)
+            Tokeniser.from_text(token_index, content)
+            for token_index, content in enumerate(rawTokens)
         ]
 
         return tokens

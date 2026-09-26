@@ -50,7 +50,7 @@ class Reveal(BaseModel):
     """
 
     token_id: int
-    text: str
+    content: str
 
 
 class GuessResponse(BaseModel):

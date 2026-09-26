@@ -138,7 +138,7 @@ def calculate_word_similarity(
             reveals.append(
                 Reveal(
                     token_id=row["token_id"],
-                    text=row["raw_text"],
+                    content=row["raw_text"],
                 )
             )
             continue
@@ -155,7 +155,7 @@ def calculate_word_similarity(
             reveals.append(
                 Reveal(
                     token_id=row["token_id"],
-                    text=row["raw_text"],
+                    content=row["raw_text"],
                 )
             )
             continue

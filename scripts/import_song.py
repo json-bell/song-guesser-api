@@ -120,9 +120,9 @@ def import_song(title: str, lyrics: str, external_song_id: str) -> None:
                 "song_id": song_id,
                 "token_index": token.token_index,
                 "token_type": token.type.value,
-                "raw_text": token.text,
+                "raw_text": token.content,
                 "word_length": (
-                    len(token.text) if token.type == TokenType.WORD else None
+                    len(token.content) if token.type == TokenType.WORD else None
                 ),
                 "vocab_id": vocab_id,
             },

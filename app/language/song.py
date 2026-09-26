@@ -28,7 +28,7 @@ class Song:
     def title_tokens(self) -> List[dict]:
         words = re.findall(r"\w+", self.title)
         return [
-            {"tokenId": id, "len": len(w), "type": "titleWord"}
+            {"tokenId": id, "length": len(w), "type": "titleWord"}
             for id, w in enumerate(words)
         ]
 
