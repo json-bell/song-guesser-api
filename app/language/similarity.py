@@ -1,4 +1,4 @@
-from numpy import dot, array
+from numpy import dot, asarray
 from numpy.linalg import norm
 from app.language.embedder import Embedding
 
@@ -11,7 +11,7 @@ def cosine_similarity(
     Calculate cosine similarity between two embeddings.
     """
 
-    a = array(first)
-    b = array(second)
+    a = asarray(first)
+    b = asarray(second)
 
     return float(dot(a, b) / (norm(a) * norm(b)))
