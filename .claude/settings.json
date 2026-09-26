@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make lint:*)",
+      "Bash(python -m pytest tests/language:*)"
+    ]
+  }
+}

@@ -1,0 +1,68 @@
+# Architecture
+
+Design intent plus how the current code implements it. Distilled from the original planning
+docs (now in the gitignored `docs/archive/`) and checked against the code as of 2026-09.
+
+## Game concept
+
+Players see a song's lyrics as blanks — word lengths and punctuation visible, words hidden.
+Each guessed word is compared semantically with every lyric word. For each hidden word the
+frontend shows the closest guess so far, coloured by similarity; an exact match reveals the
+word, and repeated words (`love love love`) all reveal at once.
+
+## Principles
+
+- **Stateless backend.** No sessions, no per-player storage. The backend owns song data,
+  embeddings and similarity; the frontend owns best-guess-per-word, reveals and guess history.
+- **Immutable layout.** A song is tokenised once at import; token order/formatting never change.
+  Layout (what to render) is kept separate from game state (what the player has found).
+- **Shared vocabulary.** Embeddings belong to unique normalised words (`vocabulary_words`), not
+  to song positions — each word is embedded once across all songs.
+- **Pretrained embeddings, no training.** fastText `cc.en.300.bin`: the lyric corpus is far too
+  small to train on, and fastText's subword model handles plurals/conjugations reasonably.
+  Only the guess is embedded at runtime.
+
+## Data model (`sql/001_create_schema.sql`)
+
+```
+songs (id, title, raw_lyrics, external_song_id UNIQUE)
+  └─< song_tokens (song_id, token_index, token_type word|formatting, raw_text, word_length,
+                   vocabulary_word_id → vocabulary_words, UNIQUE(song_id, token_index))
+vocabulary_words (normalised_word UNIQUE, embedding VECTOR(300), lemma_id → lemmas)
+lemmas (lemma UNIQUE)          -- lemmatiser is a stub; lemma == normalised word for now
+```
+
+## Tokenising (`app/language/words.py`, `tokens.py`)
+
+- Word chars are `[A-Za-z0-9']`; text is split into alternating word / non-word runs.
+- Runs that are exactly `" "` are **dropped** (the frontend re-inserts spaces between adjacent
+  words); every other non-word run (`", "`, `"\n"`, `"!"`) becomes a `formatting` token.
+- `normalise()` lowercases and strips everything outside `[a-z0-9']`. Guesses go through the
+  same function, so guess matching and vocabulary lookup agree.
+
+## Import pipeline (`scripts/`)
+
+1. `download_all_songs` — fetches `/songs` then `/lyrics/:id` from
+   `taylor-swift-api.sarbo.workers.dev` into `data/songs/<id>.json`. Committed to git so seeding
+   never depends on the third-party API (~200 songs, ~500KB). Skips existing files; sleeps
+   0.25s between calls; re-run after a 429.
+2. `init_db` — executes `sql/001_create_schema.sql` statement by statement.
+3. `import_all_songs` → `import_song` per file: upsert the song on `external_song_id`, tokenise,
+   look up / create a `vocabulary_words` row (embedding it) per new normalised word, insert
+   `song_tokens`. One transaction per song.
+
+## Guess flow (`app/features/game/service.py`)
+
+normalise guess → embed → load all word tokens of the song with their embeddings → per token:
+exact normalised match → reveal; else cosine similarity in Python; `≥ threshold` → similarity
+match. This is O(words in song) per guess — fine at ~200 songs. Future option: push the
+similarity into SQL with pgvector's `<=>` operator (plus an ANN index if needed).
+
+## Open questions / future ideas
+
+From the original plan, still undecided:
+
+- Final hint / reveal thresholds (and an "auto-reveal" tier for near-identical forms such as
+  plurals, possibly via real lemmatising) and the colour scale.
+- Title guessing as a separate mechanic (title is currently sent in plain text).
+- Daily challenge vs random-song mode; scoring, difficulty, leaderboards, more artists.

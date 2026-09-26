@@ -1,0 +1,71 @@
+# Project instructions for Claude Code
+
+## Project overview
+
+Backend for **Swiftle**, a Pedantle-style Taylor Swift lyric guessing game. FastAPI serves a
+song's lyric *layout* (word lengths + punctuation, never the hidden words) and scores each
+guessed word against every lyric word by cosine similarity of pretrained fastText embeddings
+(`cc.en.300.bin`, 300-dim), stored in Postgres via pgvector. The backend is **stateless** —
+per-player game state lives entirely in the frontend (`../song-guesser-app`, separate repo).
+
+- Entry point: `app/main.py` (`create_application`; loads the fastText model once in `lifespan`).
+- Layout: `app/features/<feature>/` (router → service → schemas), `app/infra/` (db session,
+  settings, DI, exception handlers), `app/language/` (tokenising, normalising, embeddings,
+  similarity — no FastAPI/DB imports). Queries are raw SQL via `sqlalchemy.text()`, no ORM models.
+- Data: `data/songs/*.json` (raw lyrics, committed) → `make seed` → `songs`, `song_tokens`,
+  `vocabulary_words`, `lemmas` tables (`sql/001_create_schema.sql`).
+
+**Read before changing endpoints or response shapes:** `docs/api-contract.md` — it's the
+single source of truth the frontend repo points at. Deeper design: `docs/architecture.md`.
+
+## Commands
+
+These are the real, verified commands for this repo. Don't guess alternatives — if a command
+below is wrong or missing, fix this section rather than trying variations. Targets call bare
+`python`/`flake8`/`mypy`, so `.venv` must be active (it is in the usual shell).
+
+| Task               | Command                                                        |
+| ------------------ | -------------------------------------------------------------- |
+| Lint + typecheck   | `make lint` (flake8 then mypy over `app tests`)                |
+| Test — all         | `make test` — ⚠ see "Tests hit the dev DB" below               |
+| Test — no DB       | `python -m pytest tests/language -q` (pure unit tests)         |
+| Pre-commit (all)   | `make check` (flake8, mypy, pytest — also runs as a git hook)  |
+| Dev server         | `make start` (uvicorn on :8000, `--reload`)                    |
+| Rebuild DB + seed  | `make reset-db` (drops `swiftle`, recreates, `init-db`, `seed`) |
+| Download model     | `make download-model` (~7GB into `models/`, gitignored)         |
+| Re-fetch lyrics    | `make download-songs` (idempotent; re-run on HTTP 429)          |
+
+No `format` or standalone `typecheck` target exists. flake8 max line length is 120 (`setup.cfg`).
+
+## Gotchas
+
+- **Tests hit the dev DB.** `app/infra/settings.py` always reads `.env`; nothing reads `ENV`,
+  so `.env.test` is unused. DB-backed test fixtures `TRUNCATE` tables — running them wipes the
+  seeded dev database. Fix settings to honour `ENV=test` before relying on `make test`.
+- **The embedder loads a 7GB model** at app startup and in `scripts/import_song.py` at import
+  time. Tests must override `get_embed_service` with a fake rather than load it.
+- **Requires Postgres 16 + pgvector** (`postgresql-16-pgvector`); `DATABASE_URL` in `.env`.
+- `app/language/song.py` (`Song`, reads `app/data/parsed-songs/`) is legacy from the
+  pre-database JSON-file approach and isn't used by the API.
+- `app/language/lemmatiser.py` is a stub (returns the word). `import_song.py` inserts a
+  `lemmas` row per *new vocabulary word* without `ON CONFLICT` — fine while lemma == word, but
+  it will hit the `UNIQUE(lemma)` constraint as soon as real lemmatising lands.
+
+## Keeping docs current
+
+Update docs in the same change as the code:
+
+- Endpoint, query param or response field change → `docs/api-contract.md` (and note it for the
+  frontend repo if it breaks the app).
+- Schema, token model, or similarity/reveal logic change → `docs/architecture.md`.
+- New/changed Make target → the Commands table above.
+- Area-specific conventions → the matching `.claude/rules/*.md`.
+
+Run the `update-docs` skill (`/update-docs`) before finishing a branch to check for drift.
+Keep this file short: detail goes in `docs/`, not here.
+
+## Notes & archive
+
+- `docs/notes/` — the user's personal notes (e.g. the ChatGPT conversation link). Leave as-is.
+- `docs/archive/` — **gitignored**, local-only raw ChatGPT planning output. Historical; the
+  useful parts were extracted into `docs/`. Don't treat it as current, don't commit it.

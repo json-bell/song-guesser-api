@@ -34,7 +34,7 @@ Example flow:
 - Uvicorn
 - NumPy
 - FastText (pretrained embeddings)
-- PostgreSQL (MVP uses flat json files)
+- PostgreSQL + pgvector
 
 ## How to run
 
