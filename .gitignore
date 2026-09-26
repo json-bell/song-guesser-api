@@ -18,3 +18,6 @@ __pycache__/
 
 # ~150 thousand-ish lines of JSON per song isn't suitable for git
 app/data/parsed-songs/
+
+# Plan docs
+plan-archive/
