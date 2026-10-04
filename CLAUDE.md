@@ -21,15 +21,15 @@ single source of truth the frontend repo points at. Deeper design: `docs/archite
 ## Commands
 
 These are the real, verified commands for this repo. Don't guess alternatives — if a command
-below is wrong or missing, fix this section rather than trying variations. Targets call bare
-`python`/`flake8`/`mypy`, so `.venv` must be active (it is in the usual shell).
+below is wrong or missing, fix this section rather than trying variations. Make targets call
+`.venv/bin/` tools directly, so the venv doesn't need activating.
 
 | Task               | Command                                                        |
 | ------------------ | -------------------------------------------------------------- |
 | Format             | `make format` (ruff format, whole repo)                        |
 | Lint + typecheck   | `make lint` (flake8 then mypy over `app tests`)                |
 | Test — all         | `make test` — ⚠ see "Tests hit the dev DB" below               |
-| Test — no DB       | `python -m pytest tests/language -q` (pure unit tests)         |
+| Test — no DB       | `.venv/bin/python -m pytest tests/language -q` (pure unit tests) |
 | Pre-commit (all)   | `make check` (ruff format, flake8, mypy, pytest — also a git hook) |
 | Dev server         | `make start` (uvicorn :8000) — user runs it; don't start it    |
 | Rebuild DB + seed  | `make reset-db` (drops `swiftle`, recreates, `init-db`, `seed`) |

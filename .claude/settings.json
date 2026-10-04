@@ -2,7 +2,8 @@
   "permissions": {
     "allow": [
       "Bash(make lint:*)",
-      "Bash(python -m pytest tests/language:*)"
+      "Bash(make format:*)",
+      "Bash(.venv/bin/python -m pytest tests/language:*)"
     ]
   }
 }
