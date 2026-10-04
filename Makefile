@@ -1,7 +1,7 @@
 ENV ?= dev
 PYTHON := .venv/bin/python
 
-.PHONY: venv install install-precommit start test lint check freeze
+.PHONY: venv install install-precommit start test format lint check freeze
 
 # ------------------------
 # Environment
@@ -52,6 +52,9 @@ test: ## Run tests
 # ------------------------
 # Code quality
 # ------------------------
+
+format: ## Format code with ruff
+	ruff format
 
 lint: ## Run linting
 	flake8 app tests

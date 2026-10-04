@@ -26,10 +26,11 @@ below is wrong or missing, fix this section rather than trying variations. Targe
 
 | Task               | Command                                                        |
 | ------------------ | -------------------------------------------------------------- |
+| Format             | `make format` (ruff format, whole repo)                        |
 | Lint + typecheck   | `make lint` (flake8 then mypy over `app tests`)                |
 | Test — all         | `make test` — ⚠ see "Tests hit the dev DB" below               |
 | Test — no DB       | `python -m pytest tests/language -q` (pure unit tests)         |
-| Pre-commit (all)   | `make check` (flake8, mypy, pytest — also runs as a git hook)  |
+| Pre-commit (all)   | `make check` (ruff format, flake8, mypy, pytest — also a git hook) |
 | Dev server         | `make start` (uvicorn :8000) — user runs it; don't start it    |
 | Rebuild DB + seed  | `make reset-db` (drops `swiftle`, recreates, `init-db`, `seed`) |
 | Download model     | `make download-model` (~7GB into `models/`, gitignored)         |
@@ -38,7 +39,8 @@ below is wrong or missing, fix this section rather than trying variations. Targe
 The user runs the dev server in their own terminal; assume it's up on :8000 (it reloads on
 save) and ask if it looks down.
 
-No `format` or standalone `typecheck` target exists. flake8 max line length is 120 (`setup.cfg`).
+No standalone `typecheck` target exists. Ruff formats to 88 columns (`ruff.toml`); flake8
+allows 120 (`setup.cfg`).
 
 ## Gotchas
 
