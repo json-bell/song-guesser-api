@@ -1,5 +1,6 @@
 ENV ?= dev
-PYTHON := .venv/bin/python
+VENV_BIN := .venv/bin
+PYTHON := $(VENV_BIN)/python
 
 .PHONY: venv install install-precommit start test format lint check freeze
 
@@ -12,10 +13,10 @@ venv: ## Create virtual environment
 	$(PYTHON) -m pip install --upgrade pip wheel
 
 install: ## Install dependencies
-	.venv/bin/pip install -r requirements.txt
+	$(VENV_BIN)/pip install -r requirements.txt
 
 install-precommit: ## Install pre-commit hooks
-	pre-commit install
+	$(VENV_BIN)/pre-commit install
 
 download-model:
 	$(PYTHON) scripts/download_model.py 
@@ -44,28 +45,28 @@ reset-db:
 # ------------------------
 
 start: ## Start FastAPI server
-	uvicorn app.main:app --reload
+	$(VENV_BIN)/uvicorn app.main:app --reload
 
 test: ## Run tests
-	python -m pytest
+	$(PYTHON) -m pytest
 
 # ------------------------
 # Code quality
 # ------------------------
 
 format: ## Format code with ruff
-	ruff format
+	$(VENV_BIN)/ruff format
 
 lint: ## Run linting
-	flake8 app tests
-	mypy app tests --ignore-missing-imports
+	$(VENV_BIN)/flake8 app tests
+	$(VENV_BIN)/mypy app tests --ignore-missing-imports
 
 check: ## Run pre-commit checks
-	pre-commit run --all-files
+	$(VENV_BIN)/pre-commit run --all-files
 
 # ------------------------
 # Utilities
 # ------------------------
 
 freeze: ## Freeze requirements
-	pip freeze > requirements.txt
+	$(VENV_BIN)/pip freeze > requirements.txt

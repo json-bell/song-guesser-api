@@ -7,7 +7,7 @@ paths:
 
 - pytest; tests mirror `app/` (`tests/language/` ↔ `app/language/`, `tests/features/` ↔
   `app/features/`). Group related cases in `class Test<Thing>:`.
-- `tests/language/` must stay DB- and model-free — run with `python -m pytest tests/language -q`.
+- `tests/language/` must stay DB- and model-free — run with `.venv/bin/python -m pytest tests/language -q`.
 - Endpoint tests use FastAPI `TestClient` with `app.dependency_overrides` for `get_db` and
   `get_embed_service`. Never load the real fastText model in tests; use a fake embedder that
   returns deterministic one-hot 300-dim vectors.
