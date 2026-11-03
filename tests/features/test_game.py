@@ -26,7 +26,7 @@ class TestStartGame:
         assert response.status_code == 200
         assert response.json() == {
             "song_id": 1,
-            "title": "Test Song",
+            "title_tokens": [word(5, 5), word(6, 5)],
             "tokens": [word(1, 5), word(2, 5), word(3, 3), word(4, 5)],
         }
 
@@ -43,11 +43,21 @@ class TestStartGame:
             word(15, 4),
         ]
 
+    def test_title_keeps_its_formatting(self, client, seeded_formatted_song):
+        response = client.get(f"/game/start/{seeded_formatted_song}")
+
+        assert response.json()["title_tokens"] == [
+            word(16, 3),
+            word(17, 4),
+            formatting(18, "!"),
+        ]
+
     def test_never_leaks_hidden_words(self, client, seeded_formatted_song):
         response = client.get(f"/game/start/{seeded_formatted_song}")
 
+        # Lowercased so title-cased title words ("New", "Line") are caught too
         for hidden_word in ["hello", "world", "new", "line"]:
-            assert hidden_word not in response.text
+            assert hidden_word not in response.text.lower()
 
     def test_missing_song_returns_404(self, client):
         response = client.get("/game/start/999")
@@ -96,3 +106,23 @@ class TestGuess:
         data = response.json()
         assert data["similarities"] == []
         assert data["reveals"] == []
+
+    def test_exact_match_reveals_title_and_lyric_words(self, client, seeded_song):
+        response = client.get(f"/game/guess/{seeded_song}", params={"guess": "brave"})
+
+        reveals = sorted(
+            response.json()["reveals"], key=lambda reveal: reveal["token_id"]
+        )
+        assert reveals == [
+            {"token_id": 2, "content": "brave"},
+            {"token_id": 5, "content": "Brave"},
+        ]
+
+    def test_close_guess_hints_title_and_lyric_words(self, client, seeded_song):
+        response = client.get(f"/game/guess/{seeded_song}", params={"guess": "bold"})
+
+        data = response.json()
+        assert data["reveals"] == []
+        assert sorted(match["token_id"] for match in data["similarities"]) == [2, 5]
+        for match in data["similarities"]:
+            assert match["similarity"] == pytest.approx(0.7)

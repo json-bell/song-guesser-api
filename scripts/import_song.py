@@ -2,7 +2,9 @@ from sqlalchemy import text
 
 from app.infra.db import SessionLocal
 
-from app.language.tokens import TokenType, Tokeniser
+from sqlalchemy.orm import Session
+
+from app.language.tokens import Token, TokenType, Tokeniser
 
 from app.language.lemmatiser import get_lemma
 from app.language.embedder import FastTextEmbedder, EmbedService
@@ -37,8 +39,15 @@ def import_song(title: str, lyrics: str, external_song_id: str) -> None:
         {"title": title, "lyrics": lyrics, "external_song_id": external_song_id},
     ).scalar_one()
 
-    tokens = Tokeniser.tokenise_lyrics(lyrics)
+    insert_tokens(session, song_id, "title", Tokeniser.tokenise_lyrics(title))
+    insert_tokens(session, song_id, "lyrics", Tokeniser.tokenise_lyrics(lyrics))
 
+    session.commit()
+
+
+def insert_tokens(
+    session: Session, song_id: int, section: str, tokens: list[Token]
+) -> None:
     for token in tokens:
         vocab_id = None
 
@@ -100,6 +109,7 @@ def import_song(title: str, lyrics: str, external_song_id: str) -> None:
                 """
                 INSERT INTO song_tokens(
                     song_id,
+                    section,
                     token_index,
                     token_type,
                     raw_text,
@@ -108,6 +118,7 @@ def import_song(title: str, lyrics: str, external_song_id: str) -> None:
                 )
                 VALUES(
                     :song_id,
+                    :section,
                     :token_index,
                     :token_type,
                     :raw_text,
@@ -118,6 +129,7 @@ def import_song(title: str, lyrics: str, external_song_id: str) -> None:
             ),
             {
                 "song_id": song_id,
+                "section": section,
                 "token_index": token.token_index,
                 "token_type": token.type.value,
                 "raw_text": token.content,
@@ -127,5 +139,3 @@ def import_song(title: str, lyrics: str, external_song_id: str) -> None:
                 "vocab_id": vocab_id,
             },
         )
-
-    session.commit()

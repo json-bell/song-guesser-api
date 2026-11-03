@@ -26,7 +26,7 @@ class LayoutToken(BaseModel):
 
 class GameStartResponse(BaseModel):
     song_id: int
-    title: str
+    title_tokens: list[LayoutToken]
     tokens: list[LayoutToken]
 
 
