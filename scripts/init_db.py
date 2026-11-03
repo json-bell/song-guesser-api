@@ -1,11 +1,14 @@
 from pathlib import Path
 
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
 
-from app.infra.db import engine
+from app.infra.settings import settings
 
 
 def main() -> None:
+    # Not app.infra.db's engine: it registers the pgvector type on connect, which fails on
+    # a fresh database until this schema has run CREATE EXTENSION vector.
+    engine = create_engine(settings.database_url)
     schema_file = Path("sql/001_create_schema.sql")
 
     # Read text and split it cleanly by semicolons
