@@ -28,7 +28,7 @@ below is wrong or missing, fix this section rather than trying variations. Make 
 | ------------------ | -------------------------------------------------------------- |
 | Format             | `make format` (ruff format, whole repo)                        |
 | Lint + typecheck   | `make lint` (flake8 then mypy over `app tests`)                |
-| Test — all         | `make test` — ⚠ see "Tests hit the dev DB" below               |
+| Test — all         | `make test` (DB tests use `swiftle_test` via `.env.test`)      |
 | Test — no DB       | `.venv/bin/python -m pytest tests/language -q` (pure unit tests) |
 | Pre-commit (all)   | `make check` (ruff format, flake8, mypy, pytest — also a git hook) |
 | Dev server         | `make start` (uvicorn :8000) — user runs it; don't start it    |
@@ -44,12 +44,13 @@ allows 120 (`setup.cfg`).
 
 ## Gotchas
 
-- **Tests hit the dev DB.** `app/infra/settings.py` always reads `.env`; nothing reads `ENV`,
-  so `.env.test` is unused. DB-backed test fixtures `TRUNCATE` tables — running them wipes the
-  seeded dev database. Fix settings to honour `ENV=test` before relying on `make test`.
+- **`ENV=test` selects `.env.test`** (`app/infra/settings.py`); `tests/conftest.py` sets it, and
+  DB fixtures refuse to run unless the database name ends in `_test`. An exported
+  `DATABASE_URL` still overrides both env files.
 - **The embedder loads a 7GB model** at app startup and in `scripts/import_song.py` at import
   time. Tests must override `get_embed_service` with a fake rather than load it.
-- **Requires Postgres 16 + pgvector** (`postgresql-16-pgvector`); `DATABASE_URL` in `.env`.
+- **Requires Postgres 16 + pgvector** (`postgresql-16-pgvector`); `DATABASE_URL` in `.env` (dev) and `.env.test` (tests). Create the test schema once with
+  `ENV=test make init-db`.
 - `app/language/song.py` (`Song`, reads `app/data/parsed-songs/`) is legacy from the
   pre-database JSON-file approach and isn't used by the API.
 - `app/language/lemmatiser.py` is a stub (returns the word). `import_song.py` inserts a
