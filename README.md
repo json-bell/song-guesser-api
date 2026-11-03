@@ -57,8 +57,10 @@ source .venv/bin/activate
 # Install requirements
 pip install -r requirements.txt
 
-# create local .env
+# create local .env, and .env.test for tests (database name must end in _test)
 echo "DATABASE_URL=<your_database_url>"> .env
+echo "DATABASE_URL=<your_test_database_url>"> .env.test
+ENV=test make init-db
 
 # seed songs
 make reset-db
