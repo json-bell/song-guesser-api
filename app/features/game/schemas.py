@@ -35,6 +35,18 @@ class GuessRequest(BaseModel):
     guessed_word: str
 
 
+class Thresholds(BaseModel):
+    """
+    Guess thresholds for one section (title or lyrics).
+
+    similarity >= match → hint; similarity >= reveal → reveal.
+    An exact normalised match always reveals.
+    """
+
+    match: float
+    reveal: float
+
+
 class SimilarityMatch(BaseModel):
     """
     A word position that crossed the similarity threshold.
