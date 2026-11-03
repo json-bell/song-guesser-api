@@ -28,7 +28,10 @@ Returns the song layout. **Never** includes the text of word tokens — only the
 - Single spaces are **dropped** at tokenising time; the frontend inserts a space between two
   adjacent word tokens. Other whitespace/punctuation (newlines, `", "`) arrives as
   `formatting` tokens with `content`.
-- `title` is currently returned in plain text (title guessing is not implemented).
+- `song_id` is `songs.id`, the DB key assigned at seed time in file-read order. It is **not**
+  the `data/songs/<id>.json` / `external_song_id` number, and can change on a reseed.
+- `title` is currently returned in plain text (title guessing is not implemented). The app
+  doesn't render it for that reason.
 - `404 {"detail": "Song with ID … not found."}` if the song doesn't exist.
 
 ## `GET /game/guess/{song_id}?guess=<word>&threshold=<float>`
@@ -54,17 +57,3 @@ Returns the song layout. **Never** includes the text of word tokens — only the
 
 `GET /health/` → `{"msg": "success"}` · `GET /health/db` → `{"database": 1}` ·
 `GET /health/embedder` → `{"status", "embedding_dim", "model"}` or 503.
-
-## Known drift: frontend is on an older contract
-
-As of 2026-09, `song-guesser-app` (`src/components/game-area/game-area.tsx`) still targets the
-pre-reorganisation API and **will not work against this one**:
-
-| Frontend expects                                           | API serves                                  |
-| ---------------------------------------------------------- | ------------------------------------------- |
-| `GET /start?songId=`                                       | `GET /game/start/{song_id}`                 |
-| `GET /guess?songId=&guess=&threshold=`                     | `GET /game/guess/{song_id}?guess=&threshold=` |
-| `{songId, titleTokens[], tokens[{tokenId, type, len\|text}]}` | `{song_id, title, tokens[{token_id, token_type, length\|content}]}` |
-| `similarities[{token_id, value}]`, `correct[{token_id, text}]` | `similarities[{token_id, similarity}]`, `reveals[{token_id, content}]` |
-
-Remove this section once the frontend is updated.

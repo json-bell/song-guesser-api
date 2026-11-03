@@ -16,8 +16,9 @@ description: Check the current branch's changes against this repo's docs (CLAUDE
    | Conventions in an area                               | the matching `.claude/rules/*.md`       |
    | A listed gotcha got fixed                            | remove it from `CLAUDE.md`              |
 
-3. If a response shape changed, update the "Known drift" table in `docs/api-contract.md` and
-   tell the user the frontend (`../song-guesser-app`) needs a matching change.
+3. If a response shape changed, add or update a "Known drift" section in
+   `docs/api-contract.md` until the app catches up, and tell the user the frontend
+   (`../song-guesser-app`) needs a matching change.
 4. Keep edits minimal and concise: correct facts, don't pad. CLAUDE.md stays short — put detail
    in `docs/`. Never edit `docs/archive/` (gitignored history) or `docs/notes/` (user's notes).
 5. Summarise what you updated, and anything you were unsure about, for the user.
