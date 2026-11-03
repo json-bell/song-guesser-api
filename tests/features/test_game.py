@@ -126,3 +126,62 @@ class TestGuess:
         assert sorted(match["token_id"] for match in data["similarities"]) == [2, 5]
         for match in data["similarities"]:
             assert match["similarity"] == pytest.approx(0.7)
+
+
+class TestDifficulty:
+    def test_lower_reveal_threshold_reveals_near_guess(self, client, seeded_song):
+        response = client.get(
+            f"/game/guess/{seeded_song}",
+            params={"guess": "hi", "reveal_threshold": 0.8},
+        )
+
+        data = response.json()
+        assert data["similarities"] == []
+        assert data["reveals"] == [{"token_id": 1, "content": "hello"}]
+
+    def test_title_and_lyric_thresholds_are_independent(self, client, seeded_song):
+        # "bold" is 0.7 from "brave", which is both lyric token 2 and title token 5
+        response = client.get(
+            f"/game/guess/{seeded_song}",
+            params={"guess": "bold", "reveal_threshold": 0.7},
+        )
+
+        data = response.json()
+        assert data["reveals"] == [{"token_id": 2, "content": "brave"}]
+        assert [match["token_id"] for match in data["similarities"]] == [5]
+
+    def test_similar_threshold_of_1_turns_hints_off(self, client, seeded_song):
+        response = client.get(
+            f"/game/guess/{seeded_song}",
+            params={"guess": "bold", "title_threshold": 1},
+        )
+
+        assert [m["token_id"] for m in response.json()["similarities"]] == [2]
+
+    def test_reveal_threshold_below_similar_threshold_still_reveals(
+        self, client, seeded_song
+    ):
+        response = client.get(
+            f"/game/guess/{seeded_song}",
+            params={"guess": "bold", "threshold": 0.9, "reveal_threshold": 0.5},
+        )
+
+        data = response.json()
+        assert data["similarities"] == [
+            {"token_id": 5, "similarity": pytest.approx(0.7)}
+        ]
+        assert data["reveals"] == [{"token_id": 2, "content": "brave"}]
+
+    @pytest.mark.parametrize(
+        "param",
+        ["threshold", "reveal_threshold", "title_threshold", "title_reveal_threshold"],
+    )
+    @pytest.mark.parametrize("value", [-0.1, 1.5])
+    def test_out_of_range_thresholds_are_rejected(
+        self, client, seeded_song, param, value
+    ):
+        response = client.get(
+            f"/game/guess/{seeded_song}", params={"guess": "hello", param: value}
+        )
+
+        assert response.status_code == 422

@@ -7,6 +7,7 @@ from .schemas import (
     GuessResponse,
     SimilarityMatch,
     Reveal,
+    Thresholds,
 )
 
 from app.language.embedder import EmbedService
@@ -98,8 +99,7 @@ def calculate_word_similarity(
     song_id: int,
     guess: str,
     embed_service: EmbedService,
-    MATCH_THRESHOLD: float,
-    REVEAL_THRESHOLD: float,
+    thresholds: dict[str, Thresholds],
 ) -> GuessResponse:
 
     normalised_guess = normalise(guess)
@@ -111,6 +111,7 @@ def calculate_word_similarity(
             """
             SELECT
                 song_tokens.id AS token_id,
+                song_tokens.section,
                 vocabulary_words.embedding,
                 song_tokens.raw_text,
                 vocabulary_words.normalised_word
@@ -147,17 +148,18 @@ def calculate_word_similarity(
             guess_embedding,
             row["embedding"],
         )
+        section_thresholds = thresholds[row["section"]]
 
-        if similarity < MATCH_THRESHOLD:
-            continue
-
-        if similarity >= REVEAL_THRESHOLD:
+        if similarity >= section_thresholds.reveal:
             reveals.append(
                 Reveal(
                     token_id=row["token_id"],
                     content=row["raw_text"],
                 )
             )
+            continue
+
+        if similarity < section_thresholds.match:
             continue
 
         similarities.append(

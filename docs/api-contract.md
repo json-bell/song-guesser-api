@@ -39,9 +39,17 @@ of word tokens — only their length.
   version suffixes such as `(Taylor’s version)` included.
 - `404 {"detail": "Song with ID … not found."}` if the song doesn't exist.
 
-## `GET /game/guess/{song_id}?guess=<word>&threshold=<float>`
+## `GET /game/guess/{song_id}?guess=<word>&<thresholds>`
 
-`threshold` is optional (default `0.60`).
+Four optional thresholds, each `0`–`1` (anything else → `422`). The frontend fixes them when a
+game starts and sends the same values with every guess.
+
+| Param                    | Applies to | Meaning                      | Default |
+| ------------------------ | ---------- | ---------------------------- | ------- |
+| `threshold`              | lyrics     | hint when similarity ≥ this  | `0.6`   |
+| `reveal_threshold`       | lyrics     | reveal when similarity ≥ this | `1`    |
+| `title_threshold`        | title      | hint when similarity ≥ this  | `0.6`   |
+| `title_reveal_threshold` | title      | reveal when similarity ≥ this | `1`    |
 
 ```json
 {
@@ -52,12 +60,15 @@ of word tokens — only their length.
 ```
 
 - `guess` is echoed back **normalised** (lowercased, non `[a-z0-9']` stripped).
-- Both lists cover title **and** lyric tokens; the `token_id` says which. Title and lyric
-  tokens currently use the same thresholds.
-- `reveals`: word tokens whose normalised word equals the guess (every occurrence), or whose
-  similarity ≥ reveal threshold (currently `1`, so effectively exact matches only).
-- `similarities`: every other word token with `threshold ≤ similarity < 1`. Not deduplicated
-  against earlier guesses — the frontend keeps the best per token.
+- Both lists cover title **and** lyric tokens; the `token_id` says which, and each token is
+  judged by its own section's thresholds.
+- `reveals`: word tokens whose normalised word equals the guess (every occurrence, at any
+  threshold), or whose similarity ≥ the reveal threshold. A revealed token's `content` is the
+  real word, so a near guess on a low reveal threshold shows the lyric, not the guess.
+- `similarities`: every other word token with similarity ≥ the hint threshold. A hint
+  threshold of `1` turns hints off; a reveal threshold below the hint threshold just leaves
+  no hint band. Not deduplicated against earlier guesses — the frontend keeps the best per
+  token.
 - A song id with no tokens returns empty lists, not 404.
 
 ## Health
