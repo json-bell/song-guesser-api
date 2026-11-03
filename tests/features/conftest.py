@@ -1,0 +1,148 @@
+from collections.abc import Generator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.infra.db import SessionLocal, engine
+from app.infra.dependencies import get_embed_service
+from app.language.embedder import EmbedService
+from app.main import app
+from tests.helpers.embeddings import similar_vector, vector_300
+
+FAKE_VECTORS = {
+    "hello": vector_300(0),
+    "world": vector_300(1),
+    "brave": vector_300(2),
+    "new": vector_300(3),
+    "line": vector_300(4),
+    # Close to "hello" but below the reveal threshold of 1
+    "hi": similar_vector(0, 0.8),
+}
+UNKNOWN_WORD_VECTOR = vector_300(5)
+
+
+class FakeEmbedder:
+    """Deterministic stand-in for fastText, so tests never load the 7GB model."""
+
+    model_name = "fake-test-model"
+
+    def embed(self, text: str) -> list[float]:
+        return FAKE_VECTORS.get(text, UNKNOWN_WORD_VECTOR)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def require_test_database() -> None:
+    # The fixtures below truncate tables, so refuse to touch anything but a test DB.
+    database = engine.url.database or ""
+    if not database.endswith("_test"):
+        pytest.exit(f"Refusing to run DB tests against '{database}' (expected *_test)")
+
+
+@pytest.fixture
+def db_session() -> Generator[Session]:
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.rollback()
+        db.close()
+
+
+@pytest.fixture(autouse=True)
+def clean_database(db_session: Session) -> None:
+    db_session.execute(
+        text(
+            """
+            TRUNCATE TABLE song_tokens, vocabulary_words, lemmas, songs
+            RESTART IDENTITY CASCADE
+            """
+        )
+    )
+    db_session.commit()
+
+
+@pytest.fixture
+def client() -> Generator[TestClient]:
+    app.dependency_overrides[get_embed_service] = lambda: EmbedService(FakeEmbedder())
+    # Not used as a context manager, so the lifespan (which loads fastText) never runs
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def insert_vocabulary(db_session: Session, words: dict[int, str]) -> None:
+    for vocabulary_id, word in words.items():
+        db_session.execute(
+            text(
+                """
+                INSERT INTO vocabulary_words (id, normalised_word, embedding)
+                VALUES (:id, :word, :embedding)
+                """
+            ),
+            {"id": vocabulary_id, "word": word, "embedding": FAKE_VECTORS[word]},
+        )
+
+
+@pytest.fixture
+def seeded_song(db_session: Session) -> int:
+    """Song 1: 'hello brave new world', four word tokens and no spaces."""
+    db_session.execute(
+        text(
+            """
+            INSERT INTO songs (id, external_song_id, title, raw_lyrics)
+            VALUES (1, 999, 'Test Song', 'hello brave new world')
+            """
+        )
+    )
+    insert_vocabulary(db_session, {1: "hello", 2: "brave", 3: "new", 4: "world"})
+    db_session.execute(
+        text(
+            """
+            INSERT INTO song_tokens
+                (id, song_id, token_index, token_type, raw_text, word_length,
+                 vocabulary_word_id)
+            VALUES
+                (1, 1, 0, 'word', 'hello', 5, 1),
+                (2, 1, 1, 'word', 'brave', 5, 2),
+                (3, 1, 2, 'word', 'new', 3, 3),
+                (4, 1, 3, 'word', 'world', 5, 4)
+            """
+        )
+    )
+    db_session.commit()
+    return 1
+
+
+@pytest.fixture
+def seeded_formatted_song(db_session: Session) -> int:
+    """Song 2: 'hello, world\\nnew line'. Single spaces are dropped; ', ' and '\\n' stay."""
+    db_session.execute(
+        text(
+            """
+            INSERT INTO songs (id, external_song_id, title, raw_lyrics)
+            VALUES (2, 1000, 'Formatted Song', :lyrics)
+            """
+        ),
+        {"lyrics": "hello, world\nnew line"},
+    )
+    insert_vocabulary(db_session, {10: "hello", 11: "world", 12: "new", 13: "line"})
+    db_session.execute(
+        text(
+            """
+            INSERT INTO song_tokens
+                (id, song_id, token_index, token_type, raw_text, word_length,
+                 vocabulary_word_id)
+            VALUES
+                (10, 2, 0, 'word', 'hello', 5, 10),
+                (11, 2, 1, 'formatting', :comma, NULL, NULL),
+                (12, 2, 2, 'word', 'world', 5, 11),
+                (13, 2, 3, 'formatting', :newline, NULL, NULL),
+                (14, 2, 4, 'word', 'new', 3, 12),
+                (15, 2, 5, 'word', 'line', 4, 13)
+            """
+        ),
+        {"comma": ", ", "newline": "\n"},
+    )
+    db_session.commit()
+    return 2
