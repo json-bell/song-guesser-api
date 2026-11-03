@@ -31,6 +31,8 @@ CREATE TABLE song_tokens (
 
     song_id BIGINT NOT NULL REFERENCES songs(id),
 
+    section TEXT NOT NULL,
+
     token_index INTEGER NOT NULL,
 
     token_type TEXT NOT NULL,
@@ -48,8 +50,13 @@ CREATE TABLE song_tokens (
         token_type IN ('word', 'formatting')
     ),
 
+    CONSTRAINT section_check
+    CHECK (
+        section IN ('title', 'lyrics')
+    ),
+
     CONSTRAINT unique_song_token
-    UNIQUE(song_id, token_index)
+    UNIQUE(song_id, section, token_index)
 );
 
 CREATE INDEX idx_song_tokens_song

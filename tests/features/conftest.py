@@ -17,8 +17,9 @@ FAKE_VECTORS = {
     "brave": vector_300(2),
     "new": vector_300(3),
     "line": vector_300(4),
-    # Close to "hello" but below the reveal threshold of 1
+    # Close to "hello" / "brave" but below the reveal threshold of 1
     "hi": similar_vector(0, 0.8),
+    "bold": similar_vector(2, 0.7),
 }
 UNKNOWN_WORD_VECTOR = vector_300(5)
 
@@ -86,12 +87,12 @@ def insert_vocabulary(db_session: Session, words: dict[int, str]) -> None:
 
 @pytest.fixture
 def seeded_song(db_session: Session) -> int:
-    """Song 1: 'hello brave new world', four word tokens and no spaces."""
+    """Song 1: 'Brave World' / 'hello brave new world'. Both title words are also lyrics."""
     db_session.execute(
         text(
             """
             INSERT INTO songs (id, external_song_id, title, raw_lyrics)
-            VALUES (1, 999, 'Test Song', 'hello brave new world')
+            VALUES (1, 999, 'Brave World', 'hello brave new world')
             """
         )
     )
@@ -100,13 +101,15 @@ def seeded_song(db_session: Session) -> int:
         text(
             """
             INSERT INTO song_tokens
-                (id, song_id, token_index, token_type, raw_text, word_length,
+                (id, song_id, section, token_index, token_type, raw_text, word_length,
                  vocabulary_word_id)
             VALUES
-                (1, 1, 0, 'word', 'hello', 5, 1),
-                (2, 1, 1, 'word', 'brave', 5, 2),
-                (3, 1, 2, 'word', 'new', 3, 3),
-                (4, 1, 3, 'word', 'world', 5, 4)
+                (1, 1, 'lyrics', 0, 'word', 'hello', 5, 1),
+                (2, 1, 'lyrics', 1, 'word', 'brave', 5, 2),
+                (3, 1, 'lyrics', 2, 'word', 'new', 3, 3),
+                (4, 1, 'lyrics', 3, 'word', 'world', 5, 4),
+                (5, 1, 'title', 0, 'word', 'Brave', 5, 2),
+                (6, 1, 'title', 1, 'word', 'World', 5, 4)
             """
         )
     )
@@ -116,12 +119,12 @@ def seeded_song(db_session: Session) -> int:
 
 @pytest.fixture
 def seeded_formatted_song(db_session: Session) -> int:
-    """Song 2: 'hello, world\\nnew line'. Single spaces are dropped; ', ' and '\\n' stay."""
+    """Song 2: 'New Line!' / 'hello, world\\nnew line'. Spaces dropped; ', ', '\\n', '!' stay."""
     db_session.execute(
         text(
             """
             INSERT INTO songs (id, external_song_id, title, raw_lyrics)
-            VALUES (2, 1000, 'Formatted Song', :lyrics)
+            VALUES (2, 1000, 'New Line!', :lyrics)
             """
         ),
         {"lyrics": "hello, world\nnew line"},
@@ -131,15 +134,18 @@ def seeded_formatted_song(db_session: Session) -> int:
         text(
             """
             INSERT INTO song_tokens
-                (id, song_id, token_index, token_type, raw_text, word_length,
+                (id, song_id, section, token_index, token_type, raw_text, word_length,
                  vocabulary_word_id)
             VALUES
-                (10, 2, 0, 'word', 'hello', 5, 10),
-                (11, 2, 1, 'formatting', :comma, NULL, NULL),
-                (12, 2, 2, 'word', 'world', 5, 11),
-                (13, 2, 3, 'formatting', :newline, NULL, NULL),
-                (14, 2, 4, 'word', 'new', 3, 12),
-                (15, 2, 5, 'word', 'line', 4, 13)
+                (10, 2, 'lyrics', 0, 'word', 'hello', 5, 10),
+                (11, 2, 'lyrics', 1, 'formatting', :comma, NULL, NULL),
+                (12, 2, 'lyrics', 2, 'word', 'world', 5, 11),
+                (13, 2, 'lyrics', 3, 'formatting', :newline, NULL, NULL),
+                (14, 2, 'lyrics', 4, 'word', 'new', 3, 12),
+                (15, 2, 'lyrics', 5, 'word', 'line', 4, 13),
+                (16, 2, 'title', 0, 'word', 'New', 3, 12),
+                (17, 2, 'title', 1, 'word', 'Line', 4, 13),
+                (18, 2, 'title', 2, 'formatting', '!', NULL, NULL)
             """
         ),
         {"comma": ", ", "newline": "\n"},

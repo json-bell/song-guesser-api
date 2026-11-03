@@ -27,8 +27,7 @@ def get_song_structure(
             text(
                 """
             SELECT
-                id,
-                title
+                id
             FROM songs
             WHERE id = :song_id
             """
@@ -49,6 +48,7 @@ def get_song_structure(
             """
             SELECT
                 id,
+                section,
                 token_type,
                 raw_text,
                 word_length
@@ -57,7 +57,7 @@ def get_song_structure(
 
             WHERE song_id = :song_id
 
-            ORDER BY token_index
+            ORDER BY section, token_index
             """
         ),
         {
@@ -65,11 +65,11 @@ def get_song_structure(
         },
     ).mappings()
 
-    tokens = []
+    tokens: dict[str, list[LayoutToken]] = {"title": [], "lyrics": []}
 
     for row in rows:
         if row["token_type"] == "word":
-            tokens.append(
+            tokens[row["section"]].append(
                 LayoutToken(
                     token_id=row["id"],
                     token_type="word",
@@ -78,7 +78,7 @@ def get_song_structure(
             )
 
         else:
-            tokens.append(
+            tokens[row["section"]].append(
                 LayoutToken(
                     token_id=row["id"],
                     token_type=row["token_type"],
@@ -88,8 +88,8 @@ def get_song_structure(
 
     return GameStartResponse(
         song_id=song["id"],
-        title=song["title"],
-        tokens=tokens,
+        title_tokens=tokens["title"],
+        tokens=tokens["lyrics"],
     )
 
 
