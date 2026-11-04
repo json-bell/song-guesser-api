@@ -1,6 +1,27 @@
 import pytest
 
-from app.language.words import normalise, is_word, split_text
+from app.language.words import clean_text, normalise, is_word, split_text
+
+
+class TestCleanText:
+    @pytest.mark.parametrize(
+        "text,expected",
+        [
+            (
+                "This Is Why We Can\\'t Have Nice Things",
+                "This Is Why We Can't Have Nice Things",
+            ),
+            ("Red (Taylor’s version)", "Red (Taylor's version)"),
+            ("Would\\'ve, Could\\'ve", "Would've, Could've"),
+            ("can't", "can't"),
+            ("no apostrophes", "no apostrophes"),
+        ],
+    )
+    def test_apostrophes_become_plain(self, text, expected):
+        assert clean_text(text) == expected
+
+    def test_cleaned_contraction_is_one_word(self):
+        assert split_text(clean_text("We Can\\'t Stop")) == ["We", "Can't", "Stop"]
 
 
 class TestNormalise:

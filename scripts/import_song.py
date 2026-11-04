@@ -5,6 +5,7 @@ from app.infra.db import SessionLocal
 from sqlalchemy.orm import Session
 
 from app.language.tokens import Token, TokenType, Tokeniser
+from app.language.words import clean_text
 
 from app.language.lemmatiser import get_lemma
 from app.language.embedder import FastTextEmbedder, EmbedService
@@ -13,6 +14,8 @@ EMBED_SERVICE = EmbedService(FastTextEmbedder())
 
 
 def import_song(title: str, lyrics: str, external_song_id: str) -> None:
+    title = clean_text(title)
+    lyrics = clean_text(lyrics)
 
     session = SessionLocal()
 

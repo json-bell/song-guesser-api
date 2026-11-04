@@ -19,5 +19,6 @@ paths:
 - `init_db.py` splits the SQL on `;` — don't use semicolons inside function bodies/strings.
 - Importing loads the 7GB fastText model at module import (`scripts/import_song.py`).
 - Tokenising/normalising must go through `app/language/` so imported vocabulary matches how
-  guesses are normalised at runtime. Changing `normalise()` or tokenising requires a re-seed.
+  guesses are normalised at runtime. Changing `clean_text()`, `normalise()` or tokenising
+  requires a re-seed.
 - Schema or pipeline change → update `docs/architecture.md`.

@@ -9,6 +9,18 @@ WORD_PATTERN = re.compile(rf"[{WORD_CHARS}]+")
 TOKEN_PATTERN = re.compile(rf"[{WORD_CHARS}]+|[^{WORD_CHARS}]+")
 
 
+# The lyrics API escapes some apostrophes (`Can\'t`) and uses curly ones in titles
+# (`Taylor’s`). Neither is a word character, so both would split a word in two.
+APOSTROPHE_VARIANTS = ("\\'", "’")
+
+
+def clean_text(text: str) -> str:
+    """Fix source text before tokenising, so every apostrophe is a plain `'`."""
+    for variant in APOSTROPHE_VARIANTS:
+        text = text.replace(variant, "'")
+    return text
+
+
 def normalise(text_input: str) -> str:
     return re.sub(r"[^a-z0-9']", "", text_input.lower())
 
