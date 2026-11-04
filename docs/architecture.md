@@ -35,6 +35,8 @@ lemmas (lemma UNIQUE)          -- lemmatiser is a stub; lemma == normalised word
 
 ## Tokenising (`app/language/words.py`, `tokens.py`)
 
+- At import, `clean_text()` first turns escaped (`\'`) and curly (`’`) apostrophes into `'`.
+  Some titles from the lyrics API use them, and they would otherwise split a contraction.
 - Word chars are `[A-Za-z0-9']`; text is split into alternating word / non-word runs.
 - Runs that are exactly `" "` are **dropped** (the frontend re-inserts spaces between adjacent
   words); every other non-word run (`", "`, `"\n"`, `"!"`) becomes a `formatting` token.
