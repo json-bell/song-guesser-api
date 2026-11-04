@@ -13,6 +13,8 @@ paths:
 - Scripts run as modules from the repo root (`python -m scripts.<name>`) so `app.*` imports work.
 - `data/songs/` is committed on purpose (seeding must not depend on the third-party API). Keep
   downloads idempotent (skip existing files) and rate-limited.
+- The JSON files are the **true record of the API's response**: never edit or clean them. Fix
+  text at import via `clean_text()`, and list each quirk in `docs/architecture.md`.
 - Schema lives in `sql/001_create_schema.sql`; there's no migration tool (alembic is installed
   but unused). Schema changes currently mean editing the SQL and `make reset-db`; if adding
   numbered files, `scripts/init_db.py` only runs `001` today — update it.

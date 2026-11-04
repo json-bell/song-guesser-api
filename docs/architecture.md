@@ -35,13 +35,22 @@ lemmas (lemma UNIQUE)          -- lemmatiser is a stub; lemma == normalised word
 
 ## Tokenising (`app/language/words.py`, `tokens.py`)
 
-- At import, `clean_text()` first turns escaped (`\'`) and curly (`’`) apostrophes into `'`.
-  Some titles from the lyrics API use them, and they would otherwise split a contraction.
+- At import, `clean_text()` first fixes known source-text quirks (below).
 - Word chars are `[A-Za-z0-9']`; text is split into alternating word / non-word runs.
 - Runs that are exactly `" "` are **dropped** (the frontend re-inserts spaces between adjacent
   words); every other non-word run (`", "`, `"\n"`, `"!"`) becomes a `formatting` token.
 - `normalise()` lowercases and strips everything outside `[a-z0-9']`. Guesses go through the
   same function, so guess matching and vocabulary lookup agree.
+
+### Source text quirks
+
+Oddities in the lyrics API's text, cleaned by `clean_text()` at import. The JSON files keep them
+as received. Add new ones here and in `APOSTROPHE_VARIANTS` (or a new list) as they turn up.
+
+| Quirk | Where | Becomes | Why |
+| ----- | ----- | ------- | --- |
+| Escaped apostrophe `\'` | 15 titles, e.g. `Can\'t` | `'` | `\` isn't a word char, so `Can\'t` split into `Can` + `\` + `'t` |
+| Curly apostrophe `’` | 29 titles, e.g. `(Taylor’s version)` | `'` | Same: `Taylor` + `’` + `s` |
 
 ## Import pipeline (`scripts/`)
 
