@@ -33,6 +33,11 @@ of word tokens — only their length.
 - Single spaces are **dropped** at tokenising time; the frontend inserts a space between two
   adjacent word tokens. Other whitespace/punctuation (newlines, `", "`) arrives as
   `formatting` tokens with `content`.
+- **Apostrophes:** one is part of a word only between two word characters. A contraction
+  arrives as word pieces joined by a formatting `'`: `Can't` → word (length 3), formatting
+  `"'"`, word (length 1); render it as `___'_`. Each piece is a word in its own right.
+  Apostrophes at a word's edge are formatting with their neighbouring whitespace or
+  punctuation: `it 'cause` → word, formatting `" '"`, word.
 - `song_id` is `songs.id`, the DB key assigned at seed time in file-read order. It is **not**
   the `data/songs/<id>.json` / `external_song_id` number, and can change on a reseed.
 - `title_tokens` follow exactly the same rules as `tokens`. Titles are tokenised as stored,
@@ -59,11 +64,17 @@ game starts and sends the same values with every guess.
 }
 ```
 
-- `guess` is echoed back **normalised** (lowercased, non `[a-z0-9']` stripped).
+- **The guess must be a single word.** `’` becomes `'`, then it's lowercased, anything
+  outside `[a-z0-9']` is stripped, and trailing apostrophes are dropped; a leading one stays
+  (`'t`, `'cause`). A guess that still has an apostrophe inside it (`can't`) returns
+  `422 {"detail": "…", "code": "invalid_guess"}`: the frontend sends each piece separately
+  (`can`, `'t`).
+- `guess` is echoed back **normalised**, as above.
 - Both lists cover title **and** lyric tokens; the `token_id` says which, and each token is
   judged by its own section's thresholds.
-- `reveals`: word tokens whose normalised word equals the guess (every occurrence, at any
-  threshold), or whose similarity ≥ the reveal threshold. A revealed token's `content` is the
+- `reveals`: word tokens whose normalised word equals the guess or `'` + the guess (every
+  occurrence, at any threshold: `t` and `'t` both reveal the `t` of `Can't`), or whose
+  similarity ≥ the reveal threshold. A revealed token's `content` is the
   real word, so a near guess on a low reveal threshold shows the lyric, not the guess.
 - `similarities`: every other word token with similarity ≥ the hint threshold. A hint
   threshold of `1` turns hints off; a reveal threshold below the hint threshold just leaves
