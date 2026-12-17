@@ -21,6 +21,7 @@ FAKE_VECTORS = {
     "'t": vector_300(7),
     "em": vector_300(8),
     "t": similar_vector(7, 0.74),
+    "rose": vector_300(9),
     # Close to "hello" / "brave" but below the reveal threshold of 1
     "hi": similar_vector(0, 0.8),
     "bold": similar_vector(2, 0.7),
@@ -193,3 +194,31 @@ def seeded_contraction_song(db_session: Session) -> int:
     )
     db_session.commit()
     return 3
+
+
+@pytest.fixture
+def seeded_accent_song(db_session: Session) -> int:
+    """Song 4: "Rosé" / "rosé". Displayed with its accent, keyed `rose`."""
+    db_session.execute(
+        text(
+            """
+            INSERT INTO songs (id, external_song_id, title, raw_lyrics)
+            VALUES (4, 1002, 'Rosé', 'rosé')
+            """
+        )
+    )
+    insert_vocabulary(db_session, {30: "rose"})
+    db_session.execute(
+        text(
+            """
+            INSERT INTO song_tokens
+                (id, song_id, section, token_index, token_type, raw_text, word_length,
+                 vocabulary_word_id)
+            VALUES
+                (30, 4, 'lyrics', 0, 'word', 'rosé', 4, 30),
+                (31, 4, 'title', 0, 'word', 'Rosé', 4, 30)
+            """
+        )
+    )
+    db_session.commit()
+    return 4
