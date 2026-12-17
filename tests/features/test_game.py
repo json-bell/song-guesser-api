@@ -78,7 +78,7 @@ class TestGuess:
         }
 
     def test_guess_is_normalised(self, client, seeded_song):
-        response = client.get(f"/game/guess/{seeded_song}", params={"guess": "Hello!"})
+        response = client.get(f"/game/guess/{seeded_song}", params={"guess": " Hello "})
 
         data = response.json()
         assert data["guess"] == "hello"
@@ -251,3 +251,15 @@ class TestGuessContractions:
 
         assert response.status_code == 422
         assert response.json()["code"] == "invalid_guess"
+
+
+class TestGuessAccents:
+    def test_unaccented_guess_reveals_accented_lyric(self, client, seeded_accent_song):
+        response = client.get(
+            f"/game/guess/{seeded_accent_song}", params={"guess": "rose"}
+        )
+
+        assert response.json()["reveals"] == [
+            {"token_id": 30, "content": "rosé"},
+            {"token_id": 31, "content": "Rosé"},
+        ]

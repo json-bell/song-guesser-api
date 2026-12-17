@@ -11,7 +11,7 @@ from .schemas import (
 )
 
 from app.language.embedder import EmbedService
-from app.language.words import clean_text, normalise, split_word
+from app.language.words import clean_guess, is_valid_guess_piece, normalise
 
 from app.language.similarity import cosine_similarity
 
@@ -102,9 +102,10 @@ def calculate_word_similarity(
     thresholds: dict[str, Thresholds],
 ) -> GuessResponse:
 
-    normalised_guess = normalise(clean_text(guess))
-    if len(split_word(normalised_guess)) > 1:
+    cleaned_guess = clean_guess(guess)
+    if not is_valid_guess_piece(cleaned_guess):
         raise InvalidGuessError(guess)
+    normalised_guess = normalise(cleaned_guess)
     # A bare ending fills the gap after a shown apostrophe: `t` also reveals `'t`.
     matching_words = {normalised_guess, "'" + normalised_guess}
 

@@ -3,10 +3,10 @@ from app.language.tokens import FormatToken, TokenType, WordToken, Tokeniser
 
 class TestWordToken:
     def test_from_text(self):
-        token = WordToken.from_text(3, "Hello!")
+        token = WordToken.from_text(3, "Hello")
 
         assert token.token_index == 3
-        assert token.content == "Hello!"
+        assert token.content == "Hello"
         assert token.normalised == "hello"
         assert token.type == TokenType.WORD
 
@@ -182,3 +182,15 @@ class TestTokeniseContractions:
         tokens = Tokeniser.tokenise_lyrics("I can't, won't")
 
         assert [t.token_index for t in tokens] == list(range(len(tokens)))
+
+
+class TestTokeniseAccents:
+    def test_accented_word_stays_whole(self):
+        tokens = Tokeniser.tokenise_lyrics("Rosé, café")
+
+        words = [t for t in tokens if isinstance(t, WordToken)]
+        assert [(t.content, t.normalised) for t in words] == [
+            ("Rosé", "rose"),
+            ("café", "cafe"),
+        ]
+        assert words[1].to_layout_dict()["length"] == 4

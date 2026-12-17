@@ -36,18 +36,19 @@ lemmas (lemma UNIQUE)          -- lemmatiser is a stub; lemma == normalised word
 ## Tokenising (`app/language/words.py`, `tokens.py`)
 
 - At import, `clean_text()` first fixes known source-text quirks (below).
-- A word is `[A-Za-z0-9]+(?:'[A-Za-z0-9]+)*`: an apostrophe is part of a word only between two
-  word characters. Text is split into alternating word / non-word runs, so edge apostrophes
+- A word is letters (accented Latin ones included), digits and inside apostrophes
+  (`WORD_PATTERN`): an apostrophe is part of a word only between two word characters. Text is split into alternating word / non-word runs, so edge apostrophes
   (`'cause`, `nothin'`, quote marks) join the neighbouring non-word run.
 - A word with inside apostrophes is stored as pieces (`split_word`), split the way fastText
   learned contractions: `Can't` → word `Can` (key `can`), formatting `'`, word `t` (key `'t`).
   A later piece's `raw_text` / length exclude the `'`; its key keeps it.
 - Runs that are exactly `" "` are **dropped** (the frontend re-inserts spaces between adjacent
   words); every other non-word run (`", "`, `"\n"`, `"!"`) becomes a `formatting` token.
-- `normalise()` lowercases, strips everything outside `[a-z0-9']` and drops trailing
-  apostrophes (a leading one stays). Guesses go through the same function, so guess matching
-  and vocabulary lookup agree; a guess that still contains an inside apostrophe is rejected
-  (`invalid_guess`), since the frontend splits contractions itself.
+- `normalise()` gives a word's key: `fold()` (lowercase, strip accents: `café` → `cafe`), then
+  drop trailing apostrophes (a leading one stays). The displayed `raw_text` keeps accents.
+- Guesses: `clean_guess()` (trim, lowercase, plain apostrophes; accents left alone) must match
+  `GUESS_PIECE_PATTERN` (`'?[a-z0-9]+'*`), shared with the app's `src/libs/guess.ts`, or the
+  guess is rejected (`invalid_guess`). Then `normalise()`. The app splits contractions itself.
 
 ### Source text quirks
 
@@ -58,6 +59,7 @@ as received. Add new ones here and in `APOSTROPHE_VARIANTS` (or a new list) as t
 | ----- | ----- | ------- | --- |
 | Escaped apostrophe `\'` | 15 titles, e.g. `Can\'t` | `'` | `\` isn't a word char, so `Can\'t` split into `Can` + `\` + `'t` |
 | Curly apostrophe `’` | 29 titles, e.g. `(Taylor’s version)` | `'` | Same: `Taylor` + `’` + `s` |
+| Left curly quote `‘` | Lyrics: `‘tis` | `'` | Same |
 
 ## Import pipeline (`scripts/`)
 

@@ -1,6 +1,14 @@
 import pytest
 
-from app.language.words import clean_text, normalise, is_word, split_text, split_word
+from app.language.words import (
+    clean_guess,
+    clean_text,
+    is_valid_guess_piece,
+    is_word,
+    normalise,
+    split_text,
+    split_word,
+)
 
 
 class TestCleanText:
@@ -12,6 +20,7 @@ class TestCleanText:
                 "This Is Why We Can't Have Nice Things",
             ),
             ("Red (Taylor’s version)", "Red (Taylor's version)"),
+            ("‘tis", "'tis"),
             ("Would\\'ve, Could\\'ve", "Would've, Could've"),
             ("can't", "can't"),
             ("no apostrophes", "no apostrophes"),
@@ -30,10 +39,11 @@ class TestNormalise:
         [
             ("Hello", "hello"),
             ("HELLO", "hello"),
-            ("Hello!", "hello"),
             ("can't", "can't"),
             ("123ABC", "123abc"),
-            ("hello-world", "helloworld"),
+            ("Café", "cafe"),
+            ("Patrón", "patron"),
+            ("naïve", "naive"),
             ("", ""),
             # A leading apostrophe stays; trailing ones go (fastText never trained them)
             ("'t", "'t"),
@@ -56,6 +66,7 @@ class TestIsWord:
             "abc123",
             "can't",
             "rock'n'roll",
+            "café",
         ],
     )
     def test_valid_words(self, text):
@@ -194,3 +205,41 @@ class TestSplitTextApostrophes:
     )
     def test_edge_apostrophes_are_formatting(self, text, expected):
         assert split_text(text) == expected
+
+
+# The guess cases are mirrored in the app's src/libs/guess.test.ts: change both together.
+class TestGuessPieces:
+    @pytest.mark.parametrize(
+        "guess,expected",
+        [
+            ("  Hello  ", "hello"),
+            ("‘cause", "'cause"),
+            ("’t", "'t"),
+            ("Café", "café"),
+        ],
+    )
+    def test_clean_guess(self, guess, expected):
+        assert clean_guess(guess) == expected
+
+    @pytest.mark.parametrize("piece", ["hello", "'t", "'cause", "nothin'", "75"])
+    def test_valid_pieces(self, piece):
+        assert is_valid_guess_piece(piece)
+
+    @pytest.mark.parametrize(
+        "piece",
+        [
+            "",
+            "'",
+            "''",
+            "!!!",
+            "don't!",
+            "hello-world",
+            "can't stop",
+            "can't",
+            "can''t",
+            "''em",
+            "café",
+        ],
+    )
+    def test_invalid_pieces(self, piece):
+        assert not is_valid_guess_piece(piece)
