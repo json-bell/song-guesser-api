@@ -17,6 +17,10 @@ FAKE_VECTORS = {
     "brave": vector_300(2),
     "new": vector_300(3),
     "line": vector_300(4),
+    "can": vector_300(6),
+    "'t": vector_300(7),
+    "em": vector_300(8),
+    "t": similar_vector(7, 0.74),
     # Close to "hello" / "brave" but below the reveal threshold of 1
     "hi": similar_vector(0, 0.8),
     "bold": similar_vector(2, 0.7),
@@ -152,3 +156,40 @@ def seeded_formatted_song(db_session: Session) -> int:
     )
     db_session.commit()
     return 2
+
+
+@pytest.fixture
+def seeded_contraction_song(db_session: Session) -> int:
+    """Song 3: "Can't" / "can't 'em". `Can't` is stored as `Can`, `'`, `t` (keyed
+    `'t`); the leading apostrophe of `'em` is formatting, so `em` is keyed `em`."""
+    db_session.execute(
+        text(
+            """
+            INSERT INTO songs (id, external_song_id, title, raw_lyrics)
+            VALUES (3, 1001, :title, :lyrics)
+            """
+        ),
+        {"title": "Can't", "lyrics": "can't 'em"},
+    )
+    insert_vocabulary(db_session, {20: "can", 21: "'t", 22: "em"})
+    db_session.execute(
+        text(
+            """
+            INSERT INTO song_tokens
+                (id, song_id, section, token_index, token_type, raw_text, word_length,
+                 vocabulary_word_id)
+            VALUES
+                (20, 3, 'lyrics', 0, 'word', 'can', 3, 20),
+                (21, 3, 'lyrics', 1, 'formatting', :apostrophe, NULL, NULL),
+                (22, 3, 'lyrics', 2, 'word', 't', 1, 21),
+                (23, 3, 'lyrics', 3, 'formatting', :space_apostrophe, NULL, NULL),
+                (24, 3, 'lyrics', 4, 'word', 'em', 2, 22),
+                (25, 3, 'title', 0, 'word', 'Can', 3, 20),
+                (26, 3, 'title', 1, 'formatting', :apostrophe, NULL, NULL),
+                (27, 3, 'title', 2, 'word', 't', 1, 21)
+            """
+        ),
+        {"apostrophe": "'", "space_apostrophe": " '"},
+    )
+    db_session.commit()
+    return 3

@@ -11,11 +11,11 @@ from .schemas import (
 )
 
 from app.language.embedder import EmbedService
-from app.language.words import normalise
+from app.language.words import clean_text, normalise, split_word
 
 from app.language.similarity import cosine_similarity
 
-from app.infra.exceptions.errors import SongNotFoundError
+from app.infra.exceptions.errors import InvalidGuessError, SongNotFoundError
 
 
 def get_song_structure(
@@ -102,7 +102,11 @@ def calculate_word_similarity(
     thresholds: dict[str, Thresholds],
 ) -> GuessResponse:
 
-    normalised_guess = normalise(guess)
+    normalised_guess = normalise(clean_text(guess))
+    if len(split_word(normalised_guess)) > 1:
+        raise InvalidGuessError(guess)
+    # A bare ending fills the gap after a shown apostrophe: `t` also reveals `'t`.
+    matching_words = {normalised_guess, "'" + normalised_guess}
 
     guess_embedding = embed_service.embed_text(normalised_guess)
 
@@ -135,7 +139,7 @@ def calculate_word_similarity(
     reveals = []
 
     for row in rows:
-        if normalised_guess == row["normalised_word"]:
+        if row["normalised_word"] in matching_words:
             reveals.append(
                 Reveal(
                     token_id=row["token_id"],

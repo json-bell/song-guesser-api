@@ -36,11 +36,18 @@ lemmas (lemma UNIQUE)          -- lemmatiser is a stub; lemma == normalised word
 ## Tokenising (`app/language/words.py`, `tokens.py`)
 
 - At import, `clean_text()` first fixes known source-text quirks (below).
-- Word chars are `[A-Za-z0-9']`; text is split into alternating word / non-word runs.
+- A word is `[A-Za-z0-9]+(?:'[A-Za-z0-9]+)*`: an apostrophe is part of a word only between two
+  word characters. Text is split into alternating word / non-word runs, so edge apostrophes
+  (`'cause`, `nothin'`, quote marks) join the neighbouring non-word run.
+- A word with inside apostrophes is stored as pieces (`split_word`), split the way fastText
+  learned contractions: `Can't` → word `Can` (key `can`), formatting `'`, word `t` (key `'t`).
+  A later piece's `raw_text` / length exclude the `'`; its key keeps it.
 - Runs that are exactly `" "` are **dropped** (the frontend re-inserts spaces between adjacent
   words); every other non-word run (`", "`, `"\n"`, `"!"`) becomes a `formatting` token.
-- `normalise()` lowercases and strips everything outside `[a-z0-9']`. Guesses go through the
-  same function, so guess matching and vocabulary lookup agree.
+- `normalise()` lowercases, strips everything outside `[a-z0-9']` and drops trailing
+  apostrophes (a leading one stays). Guesses go through the same function, so guess matching
+  and vocabulary lookup agree; a guess that still contains an inside apostrophe is rejected
+  (`invalid_guess`), since the frontend splits contractions itself.
 
 ### Source text quirks
 
@@ -66,8 +73,8 @@ as received. Add new ones here and in `APOSTROPHE_VARIANTS` (or a new list) as t
 
 ## Guess flow (`app/features/game/service.py`)
 
-normalise guess → embed → load all word tokens of the song with their embeddings → per token:
-exact normalised match → reveal; else cosine similarity in Python; `≥ threshold` → similarity
+normalise guess (reject inside apostrophes) → embed → load all word tokens of the song with
+their embeddings → per token: key equals the guess or `'` + guess → reveal; else cosine similarity in Python; `≥ threshold` → similarity
 match. This is O(words in song) per guess — fine at ~200 songs. Future option: push the
 similarity into SQL with pgvector's `<=>` operator (plus an ANN index if needed).
 

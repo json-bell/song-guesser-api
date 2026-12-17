@@ -128,3 +128,57 @@ class TestTokeniser:
         tokens = Tokeniser.tokenise_lyrics("Hello, world! How are you?")
 
         assert [t.token_index for t in tokens] == [0, 1, 2, 3, 4, 5, 6, 7]
+
+
+class TestTokeniseContractions:
+    @staticmethod
+    def summary(text: str) -> list[tuple[str, str] | str]:
+        return [
+            (t.content, t.normalised) if isinstance(t, WordToken) else t.content
+            for t in Tokeniser.tokenise_lyrics(text)
+        ]
+
+    def test_contraction_becomes_pieces(self):
+        assert self.summary("We Can't Have") == [
+            ("We", "we"),
+            ("Can", "can"),
+            "'",
+            ("t", "'t"),
+            ("Have", "have"),
+        ]
+
+    def test_piece_length_excludes_its_apostrophe(self):
+        piece = Tokeniser.tokenise_lyrics("can't")[2]
+
+        assert isinstance(piece, WordToken)
+        assert piece.to_layout_dict()["length"] == 1
+
+    def test_edge_apostrophes_are_formatting(self):
+        assert self.summary("I did it 'cause I can't") == [
+            ("I", "i"),
+            ("did", "did"),
+            ("it", "it"),
+            " '",
+            ("cause", "cause"),
+            ("I", "i"),
+            ("can", "can"),
+            "'",
+            ("t", "'t"),
+        ]
+
+    def test_trailing_apostrophe_is_formatting(self):
+        assert self.summary("nothin',\n") == [("nothin", "nothin"), "',\n"]
+
+    def test_several_pieces(self):
+        assert self.summary("rock'n'roll") == [
+            ("rock", "rock"),
+            "'",
+            ("n", "'n"),
+            "'",
+            ("roll", "'roll"),
+        ]
+
+    def test_indices_stay_sequential(self):
+        tokens = Tokeniser.tokenise_lyrics("I can't, won't")
+
+        assert [t.token_index for t in tokens] == list(range(len(tokens)))

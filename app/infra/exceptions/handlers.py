@@ -1,6 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from .errors import SongNotFoundError
+from .errors import InvalidGuessError, SongNotFoundError
 
 
 def register_exception_handlers(app: FastAPI) -> None:
@@ -11,4 +11,11 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=404,
             content={"detail": str(exc)},
+        )
+
+    @app.exception_handler(InvalidGuessError)
+    async def invalid_guess_handler(request: Request, exc: InvalidGuessError):
+        return JSONResponse(
+            status_code=422,
+            content={"detail": str(exc), "code": exc.code},
         )
