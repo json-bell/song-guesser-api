@@ -38,6 +38,8 @@ of word tokens — only their length.
   `"'"`, word (length 1); render it as `___'_`. Each piece is a word in its own right.
   Apostrophes at a word's edge are formatting with their neighbouring whitespace or
   punctuation: `it 'cause` → word, formatting `" '"`, word.
+- **Accents:** a lyric word keeps its accents for display (`rosé`, length 4) but is matched
+  without them, so the guess `rose` reveals it.
 - `song_id` is `songs.id`, the DB key assigned at seed time in file-read order. It is **not**
   the `data/songs/<id>.json` / `external_song_id` number, and can change on a reseed.
 - `title_tokens` follow exactly the same rules as `tokens`. Titles are tokenised as stored,
@@ -64,11 +66,12 @@ game starts and sends the same values with every guess.
 }
 ```
 
-- **The guess must be a single word.** `’` becomes `'`, then it's lowercased, anything
-  outside `[a-z0-9']` is stripped, and trailing apostrophes are dropped; a leading one stays
-  (`'t`, `'cause`). A guess that still has an apostrophe inside it (`can't`) returns
-  `422 {"detail": "…", "code": "invalid_guess"}`: the frontend sends each piece separately
-  (`can`, `'t`).
+- **The guess must be one valid piece.** It's trimmed, lowercased, and `’` / `‘` become `'`;
+  it must then match `'?[a-z0-9]+'*`. Anything else returns
+  `422 {"detail": "…", "code": "invalid_guess"}`: empty guesses, punctuation (`don't!`),
+  spaces, repeated apostrophes (`can''t`), accented letters (`café`, rejected for the MVP)
+  and contractions (`can't`: the frontend sends each piece, `can` and `'t`). Trailing
+  apostrophes are then dropped; a leading one stays (`'t`, `'cause`).
 - `guess` is echoed back **normalised**, as above.
 - Both lists cover title **and** lyric tokens; the `token_id` says which, and each token is
   judged by its own section's thresholds.
