@@ -185,3 +185,69 @@ class TestDifficulty:
         )
 
         assert response.status_code == 422
+
+
+class TestGuessContractions:
+    def guess(self, client, song_id: int, guess: str):
+        return client.get(f"/game/guess/{song_id}", params={"guess": guess})
+
+    def test_layout_shows_the_apostrophe(self, client, seeded_contraction_song):
+        response = client.get(f"/game/start/{seeded_contraction_song}")
+
+        assert response.json()["tokens"] == [
+            word(20, 3),
+            formatting(21, "'"),
+            word(22, 1),
+            formatting(23, " '"),
+            word(24, 2),
+        ]
+
+    @pytest.mark.parametrize("guess", ["'t", "'T", "’t"])
+    def test_piece_reveals_by_its_own_key(self, client, seeded_contraction_song, guess):
+        data = self.guess(client, seeded_contraction_song, guess).json()
+
+        assert data["guess"] == "'t"
+        assert data["reveals"] == [
+            {"token_id": 22, "content": "t"},
+            {"token_id": 27, "content": "t"},
+        ]
+
+    def test_bare_ending_fills_the_gap(self, client, seeded_contraction_song):
+        data = self.guess(client, seeded_contraction_song, "t").json()
+
+        assert data["guess"] == "t"
+        assert [reveal["token_id"] for reveal in data["reveals"]] == [22, 27]
+
+    def test_first_piece_reveals_alone(self, client, seeded_contraction_song):
+        data = self.guess(client, seeded_contraction_song, "can").json()
+
+        assert data["reveals"] == [
+            {"token_id": 20, "content": "can"},
+            {"token_id": 25, "content": "Can"},
+        ]
+
+    def test_leading_apostrophe_guess_is_its_own_word(
+        self, client, seeded_contraction_song
+    ):
+        # The lyric `'em` shows its `'`, so `em` fills the gap; `'em` doesn't reveal it
+        assert (
+            self.guess(client, seeded_contraction_song, "'em").json()["reveals"] == []
+        )
+        assert self.guess(client, seeded_contraction_song, "em").json()["reveals"] == [
+            {"token_id": 24, "content": "em"}
+        ]
+
+    def test_trailing_apostrophe_is_dropped(self, client, seeded_contraction_song):
+        data = self.guess(client, seeded_contraction_song, "em'").json()
+
+        assert data["guess"] == "em"
+        assert [reveal["token_id"] for reveal in data["reveals"]] == [24]
+
+    @pytest.mark.parametrize("guess", ["can't", "Can’t", "rock'n'roll"])
+    def test_contraction_guess_is_rejected(
+        self, client, seeded_contraction_song, guess
+    ):
+        response = self.guess(client, seeded_contraction_song, guess)
+
+        assert response.status_code == 422
+        assert response.json()["code"] == "invalid_guess"
