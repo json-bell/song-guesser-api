@@ -1,7 +1,7 @@
 from typing import List, Any, Literal
 from enum import Enum, unique
 from dataclasses import dataclass
-from app.language.words import normalise, is_word, split_text
+from app.language.words import normalise, is_word, split_text, split_word
 
 
 @unique
@@ -22,6 +22,12 @@ class WordToken:
         normalised = normalise(content)
 
         return cls(token_index, content, normalised)
+
+    @classmethod
+    def from_piece(cls, token_index, piece) -> "WordToken":
+        """A contraction piece such as `'t`: shown as `t` (the `'` is its own formatting
+        token), keyed as `'t`."""
+        return cls(token_index, piece.lstrip("'"), normalise(piece))
 
     def to_dict(self):
         return {
@@ -69,12 +75,19 @@ class Tokeniser:
 
     @staticmethod
     def tokenise_lyrics(lyrics: str) -> List[Token]:
-        rawTokens = split_text(lyrics)
+        tokens: List[Token] = []
 
-        tokens: List[Token] = [
-            Tokeniser.from_text(token_index, content)
-            for token_index, content in enumerate(rawTokens)
-        ]
+        for content in split_text(lyrics):
+            if not is_word(content):
+                tokens.append(FormatToken(len(tokens), content))
+                continue
+
+            # `Can't` → `Can`, `'`, `t`: a contraction becomes word pieces joined by a
+            # formatting apostrophe, so the frontend shows it as `___'_`.
+            for piece_index, piece in enumerate(split_word(content)):
+                if piece_index > 0:
+                    tokens.append(FormatToken(len(tokens), "'"))
+                tokens.append(WordToken.from_piece(len(tokens), piece))
 
         return tokens
 

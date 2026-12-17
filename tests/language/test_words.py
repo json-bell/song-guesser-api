@@ -1,6 +1,6 @@
 import pytest
 
-from app.language.words import clean_text, normalise, is_word, split_text
+from app.language.words import clean_text, normalise, is_word, split_text, split_word
 
 
 class TestCleanText:
@@ -35,6 +35,11 @@ class TestNormalise:
             ("123ABC", "123abc"),
             ("hello-world", "helloworld"),
             ("", ""),
+            # A leading apostrophe stays; trailing ones go (fastText never trained them)
+            ("'t", "'t"),
+            ("'Cause", "'cause"),
+            ("nothin'", "nothin"),
+            ("'em''", "'em"),
         ],
     )
     def test_normalise(self, text, expected):
@@ -50,7 +55,7 @@ class TestIsWord:
             "123",
             "abc123",
             "can't",
-            "'quoted'",
+            "rock'n'roll",
         ],
     )
     def test_valid_words(self, text):
@@ -60,6 +65,11 @@ class TestIsWord:
         "text",
         [
             "hello world",
+            # An apostrophe is only part of a word between two word characters
+            "'quoted'",
+            "'cause",
+            "nothin'",
+            "can''t",
             "hello!",
             "hello,",
             "-",
@@ -150,3 +160,37 @@ class TestSplitText:
         assert split_text("   \n\t") == [
             "   \n\t",
         ]
+
+
+class TestSplitWord:
+    @pytest.mark.parametrize(
+        "word,expected",
+        [
+            ("hello", ["hello"]),
+            ("Can't", ["Can", "'t"]),
+            ("Taylor's", ["Taylor", "'s"]),
+            ("90's", ["90", "'s"]),
+            ("d'Or", ["d", "'Or"]),
+            ("rock'n'roll", ["rock", "'n", "'roll"]),
+        ],
+    )
+    def test_later_pieces_keep_their_apostrophe(self, word, expected):
+        assert split_word(word) == expected
+
+
+class TestSplitTextApostrophes:
+    @pytest.mark.parametrize(
+        "text,expected",
+        [
+            ("I can't", ["I", "can't"]),
+            # Edge apostrophes join the neighbouring formatting run, keeping its space
+            ("it 'cause", ["it", " '", "cause"]),
+            ("nothin' else", ["nothin", "' ", "else"]),
+            ("nothin',\n", ["nothin", "',\n"]),
+            ("sidewalk\n'Cause", ["sidewalk", "\n'", "Cause"]),
+            ("'75", ["'", "75"]),
+            ("rock 'n' roll", ["rock", " '", "n", "' ", "roll"]),
+        ],
+    )
+    def test_edge_apostrophes_are_formatting(self, text, expected):
+        assert split_text(text) == expected

@@ -2,11 +2,15 @@ import re
 from typing import List
 
 
-# Alphanumeric + apostrophes
-WORD_CHARS = r"A-Za-z0-9'"
+# An apostrophe is part of a word only with a word character on both sides (`can't`).
+# Any other apostrophe (`'cause`, `nothin'`, quote marks) falls into a formatting run.
+WORD_PATTERN = re.compile(r"[A-Za-z0-9]+(?:'[A-Za-z0-9]+)*")
+TOKEN_PATTERN = re.compile(
+    rf"{WORD_PATTERN.pattern}|(?:(?!{WORD_PATTERN.pattern}).)+", re.S
+)
 
-WORD_PATTERN = re.compile(rf"[{WORD_CHARS}]+")
-TOKEN_PATTERN = re.compile(rf"[{WORD_CHARS}]+|[^{WORD_CHARS}]+")
+# Splits a word before each inside apostrophe, so later pieces keep their `'`.
+PIECE_BOUNDARY = re.compile(r"(?<=[A-Za-z0-9])(?='[A-Za-z0-9])")
 
 
 # The lyrics API escapes some apostrophes (`Can\'t`) and uses curly ones in titles
@@ -22,11 +26,18 @@ def clean_text(text: str) -> str:
 
 
 def normalise(text_input: str) -> str:
-    return re.sub(r"[^a-z0-9']", "", text_input.lower())
+    """One word or piece → its key. Trailing apostrophes go (fastText never trained them);
+    a leading one stays (`'t`, `'cause`)."""
+    return re.sub(r"[^a-z0-9']", "", text_input.lower()).rstrip("'")
 
 
 def is_word(text_input: str) -> bool:
     return WORD_PATTERN.fullmatch(text_input) is not None
+
+
+def split_word(word: str) -> List[str]:
+    """`Can't` → `Can`, `'t`: contractions split the way fastText learned them."""
+    return PIECE_BOUNDARY.split(word)
 
 
 def split_text(text: str) -> List[str]:
