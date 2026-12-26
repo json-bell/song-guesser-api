@@ -1,21 +1,29 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from .errors import InvalidGuessError, SongNotFoundError
+
+from .errors import DomainError
+
+logger = logging.getLogger(__name__)
 
 
 def register_exception_handlers(app: FastAPI) -> None:
-    """Registers all global exception handlers to the FastAPI app."""
+    """Every error the API writes is `{"detail": …, "code": …}`. FastAPI's own request
+    validation errors (e.g. an out-of-range threshold) keep their standard 422 shape."""
 
-    @app.exception_handler(SongNotFoundError)
-    async def song_not_found_handler(request: Request, exc: SongNotFoundError):
+    @app.exception_handler(DomainError)
+    async def domain_error_handler(request: Request, exc: DomainError):
         return JSONResponse(
-            status_code=404,
-            content={"detail": str(exc)},
+            status_code=exc.status_code,
+            content={"detail": str(exc), "code": exc.code},
         )
 
-    @app.exception_handler(InvalidGuessError)
-    async def invalid_guess_handler(request: Request, exc: InvalidGuessError):
+    @app.exception_handler(Exception)
+    async def unexpected_error_handler(request: Request, exc: Exception):
+        # A bug, not a reported error: log it, and don't leak its message to the client.
+        logger.exception("Unhandled error on %s", request.url.path)
         return JSONResponse(
-            status_code=422,
-            content={"detail": str(exc), "code": exc.code},
+            status_code=500,
+            content={"detail": "Something went wrong.", "code": "internal_error"},
         )

@@ -68,7 +68,24 @@ class TestStartGame:
         response = client.get("/game/start/999")
 
         assert response.status_code == 404
-        assert response.json() == {"detail": "Song with ID 999 not found."}
+        assert response.json() == {
+            "detail": "Song with ID 999 not found.",
+            "code": "song_not_found",
+        }
+
+    def test_unexpected_error_still_has_a_code(self, client, monkeypatch):
+        def crash(*args, **kwargs):
+            raise RuntimeError("database exploded")
+
+        monkeypatch.setattr("app.features.game.service.get_song_structure", crash)
+
+        response = client.get("/game/start/1")
+
+        assert response.status_code == 500
+        assert response.json() == {
+            "detail": "Something went wrong.",
+            "code": "internal_error",
+        }
 
 
 class TestGuess:
@@ -125,6 +142,7 @@ class TestGuess:
         response = client.get(f"/game/guess/{seeded_song}", params={"guess": "ghost"})
 
         assert response.status_code == 500
+        assert response.json()["code"] == "missing_embedding"
 
     def test_exact_match_reveals_title_and_lyric_words(self, client, seeded_song):
         response = client.get(f"/game/guess/{seeded_song}", params={"guess": "brave"})
