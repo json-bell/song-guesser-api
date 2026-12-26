@@ -108,9 +108,10 @@ dump creates the extension. The dump contains the lyrics: keep it out of anywher
 
 Validate and normalise the guess, then three small queries; no vector ever leaves Postgres:
 
-1. **Check** (`find_guess_word`): the guess's word id and whether it has a vector. Not in the
-   vocabulary → empty lists (until 015's `unknown_word`); no vector → `MissingEmbeddingError`,
-   a 500.
+1. **Check** (`find_guess_word`): one row, always: the word's id, whether it's a word, whether
+   it has a vector (not the vector). Not a word → `UnknownWordError` (`422 unknown_word`); no
+   vector → `MissingEmbeddingError` (`500 missing_embedding`). Before it, the song must exist
+   (`404 song_not_found`).
 2. **Vector query** (`find_close_tokens`): pgvector scores the song's word tokens
    (`1 - (embedding <=> guess)`, the guess's vector fetched inside the query) and returns only
    those at or above their section's lower threshold (the smaller of hint and reveal).

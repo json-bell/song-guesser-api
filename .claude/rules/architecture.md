@@ -17,7 +17,10 @@ paths:
   (`app/language/vocabulary.py`) take its word list as plain data, so they stay testable.
 - Guess similarity is computed in SQL (pgvector `<=>`), never by fetching vectors to Python:
   return only IDs, text and scores from the guess path.
-- Domain errors are exceptions in `app/infra/exceptions/errors.py` mapped to HTTP responses in
-  `handlers.py` — raise those from services rather than `HTTPException`.
+- Domain errors subclass `DomainError` (`app/infra/exceptions/errors.py`), setting
+  `status_code` and `code`; one handler writes `{detail, code}` for all of them, and a
+  catch-all turns anything else into `500 internal_error`. Raise those from services rather
+  than `HTTPException`; a new error is a new subclass plus a row in the contract's Errors
+  table.
 - Response models must never leak hidden lyric words (layout exposes `length` only for words).
 - Any change to routes or response fields → update `docs/api-contract.md` in the same change.
