@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -53,6 +54,13 @@ class TestSeedWords:
 
         assert words(db_session) == {"the", "i", "cafe"}
 
+    def test_inserts_across_batches(self, db_session):
+        keys = [f"word{index}" for index in range(2_500)]
+
+        insert_words(db_session, keys)
+
+        assert len(words(db_session)) == 2_500
+
 
 class TestImportSong:
     def test_adds_missing_words_and_bare_endings(self, db_session):
@@ -76,6 +84,28 @@ class TestImportSong:
         ).scalar_one()
         assert unlinked == 0
 
+    def test_stores_tokens_in_order(self, db_session):
+        import_song("Can't", "The rosé, can't", external_song_id="1")
+
+        rows = db_session.execute(
+            text(
+                """
+                SELECT token_type, raw_text, word_length
+                FROM song_tokens
+                WHERE section = 'lyrics'
+                ORDER BY token_index
+                """
+            )
+        ).all()
+        assert [tuple(row) for row in rows] == [
+            ("word", "The", 3),
+            ("word", "rosé", 4),
+            ("formatting", ", ", None),
+            ("word", "can", 3),
+            ("formatting", "'", None),
+            ("word", "t", 1),
+        ]
+
     def test_adds_no_embeddings(self, db_session):
         import_song("Can't", "The rosé can't", external_song_id="1")
 
@@ -95,6 +125,15 @@ class TestEmbedWords:
             "love": "love",
             "spiderboy": "spiderboy",
         }
+
+    def test_stores_the_vector_it_was_given(self, db_session):
+        insert_words(db_session, ["love"])
+        embed_missing_words(db_session, FakeModel(self.WORDS))
+
+        stored = db_session.execute(
+            text("SELECT embedding FROM word_embeddings")
+        ).scalar_one()
+        assert list(stored) == pytest.approx(vector_300(1))
 
     def test_embeds_only_new_words(self, db_session):
         insert_words(db_session, ["i", "bell"])

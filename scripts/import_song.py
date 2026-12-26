@@ -60,41 +60,44 @@ def insert_tokens(
     tokens: list[Token],
     ids: dict[str, int],
 ) -> None:
-    for token in tokens:
-        vocab_id = ids[token.normalised] if isinstance(token, WordToken) else None
-
-        session.execute(
-            text(
-                """
-                INSERT INTO song_tokens(
-                    song_id,
-                    section,
-                    token_index,
-                    token_type,
-                    raw_text,
-                    word_length,
-                    vocabulary_word_id
-                )
-                VALUES(
-                    :song_id,
-                    :section,
-                    :token_index,
-                    :token_type,
-                    :raw_text,
-                    :word_length,
-                    :vocab_id
-                )
-                """
-            ),
-            {
-                "song_id": song_id,
-                "section": section,
-                "token_index": token.token_index,
-                "token_type": token.type.value,
-                "raw_text": token.content,
-                "word_length": (
-                    len(token.content) if token.type == TokenType.WORD else None
-                ),
-                "vocab_id": vocab_id,
-            },
-        )
+    """All of a section's tokens in one multi-row statement."""
+    if not tokens:
+        return
+    session.execute(
+        text(
+            """
+            INSERT INTO song_tokens (
+                song_id,
+                section,
+                token_index,
+                token_type,
+                raw_text,
+                word_length,
+                vocabulary_word_id
+            )
+            SELECT :song_id, :section, *
+            FROM unnest(
+                CAST(:token_indexes AS integer[]),
+                CAST(:token_types AS text[]),
+                CAST(:raw_texts AS text[]),
+                CAST(:word_lengths AS integer[]),
+                CAST(:vocab_ids AS bigint[])
+            )
+            """
+        ),
+        {
+            "song_id": song_id,
+            "section": section,
+            "token_indexes": [token.token_index for token in tokens],
+            "token_types": [token.type.value for token in tokens],
+            "raw_texts": [token.content for token in tokens],
+            "word_lengths": [
+                len(token.content) if token.type == TokenType.WORD else None
+                for token in tokens
+            ],
+            "vocab_ids": [
+                ids[token.normalised] if isinstance(token, WordToken) else None
+                for token in tokens
+            ],
+        },
+    )

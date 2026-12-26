@@ -92,6 +92,18 @@ as received. Add new ones here and in `APOSTROPHE_VARIANTS` (or a new list) as t
 
 `make seed` runs steps 3–5; `make reset-db` drops and recreates the database first.
 
+**Inserts are multi-row** (`scripts/vocabulary_store.py`, `import_song.py`): each batch of
+`INSERT_BATCH_SIZE` (1,000) rows, or each song section's tokens, is one statement taking
+arrays through `unnest`, never one `INSERT` per row. Vectors go as pgvector text formatted
+with `%.9g` (exact for float32). Measured locally: 200k words ~5s, 200k embeddings ~60s, all
+220 songs ~12s. Against a remote database this is the difference between ~400 round trips
+and ~500k.
+
+**Production is seeded by copying, not by seeding remotely:** seed locally (where the model
+is), `make dump-db` (a compressed `pg_dump`), then `make restore-db TARGET_URL=…`, which loads
+it with `COPY` in one transaction. The target needs Postgres 16+ with pgvector available; the
+dump creates the extension. The dump contains the lyrics: keep it out of anywhere public.
+
 ## Guess flow (`app/features/game/service.py`)
 
 normalise guess (reject inside apostrophes) → look up its vector in `word_embeddings` (not in
