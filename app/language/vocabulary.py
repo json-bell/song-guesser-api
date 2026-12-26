@@ -7,6 +7,7 @@ pass in the real model's list and tests a small one. Reasoning: the workspace's
 
 from collections.abc import Iterable
 
+from app.language.tokens import Token, WordToken
 from app.language.words import clean_text, is_valid_guess_piece, normalise
 
 # How many distinct usable keys `make seed-words` takes from the top of fastText's list.
@@ -42,6 +43,18 @@ def common_keys(words: Iterable[str], size: int = VOCABULARY_SIZE) -> list[str]:
         if len(keys) == size:
             break
     return list(keys)
+
+
+def keys_for_tokens(tokens: Iterable[Token]) -> set[str]:
+    """The vocabulary keys a song's tokens need: each word token's key, plus the bare `x`
+    for each contraction piece `'x`, so a guess `t` is known and can reveal `'t`."""
+    keys: set[str] = set()
+    for token in tokens:
+        if isinstance(token, WordToken):
+            keys.add(token.normalised)
+            if token.normalised.startswith("'"):
+                keys.add(token.normalised.removeprefix("'"))
+    return keys
 
 
 def choose_embedded_forms(

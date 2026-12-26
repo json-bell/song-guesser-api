@@ -1,9 +1,11 @@
 import pytest
 
+from app.language.tokens import Tokeniser
 from app.language.vocabulary import (
     choose_embedded_forms,
     common_keys,
     is_usable_key,
+    keys_for_tokens,
     word_key,
 )
 
@@ -37,6 +39,13 @@ class TestCommonKeys:
 
     def test_returns_fewer_when_the_list_runs_out(self):
         assert common_keys(["a", "A", "-"], size=5) == ["a"]
+
+
+class TestKeysForTokens:
+    def test_word_keys_and_bare_endings(self):
+        tokens = Tokeniser.tokenise_lyrics("Can't stop, rosé 'em")
+
+        assert keys_for_tokens(tokens) == {"can", "'t", "t", "stop", "rose", "em"}
 
 
 class TestChooseEmbeddedForms:

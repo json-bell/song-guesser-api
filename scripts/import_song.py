@@ -1,96 +1,67 @@
 from sqlalchemy import text
-
-from app.infra.db import SessionLocal
-
 from sqlalchemy.orm import Session
 
-from app.language.tokens import Token, TokenType, Tokeniser
+from app.infra.db import SessionLocal
+from app.language.tokens import Token, TokenType, Tokeniser, WordToken
+from app.language.vocabulary import keys_for_tokens
 from app.language.words import clean_text
-
-from app.language.embedder import FastTextEmbedder, EmbedService
-
-EMBED_SERVICE = EmbedService(FastTextEmbedder())
+from scripts.vocabulary_store import insert_words, word_ids
 
 
 def import_song(title: str, lyrics: str, external_song_id: str) -> None:
+    """Store a song and its tokens, adding any words it needs to the vocabulary.
+
+    Needs no model: new words get their vectors from `make embed-words`.
+    """
     title = clean_text(title)
     lyrics = clean_text(lyrics)
+    sections = {
+        "title": Tokeniser.tokenise_lyrics(title),
+        "lyrics": Tokeniser.tokenise_lyrics(lyrics),
+    }
+    keys = keys_for_tokens(token for tokens in sections.values() for token in tokens)
 
-    session = SessionLocal()
+    with SessionLocal() as session:
+        song_id = session.execute(
+            text(
+                """
+                INSERT INTO songs (
+                    title,
+                    raw_lyrics,
+                    external_song_id
+                )
+                VALUES (
+                    :title,
+                    :lyrics,
+                    :external_song_id
+                )
+                ON CONFLICT (external_song_id)
+                DO UPDATE SET
+                    title = EXCLUDED.title,
+                    raw_lyrics = EXCLUDED.raw_lyrics
+                RETURNING id;
+                """
+            ),
+            {"title": title, "lyrics": lyrics, "external_song_id": external_song_id},
+        ).scalar_one()
 
-    song_id = session.execute(
-        text(
-            """
-            INSERT INTO songs (
-                title,
-                raw_lyrics,
-                external_song_id
-            )
-            VALUES (
-                :title,
-                :lyrics,
-                :external_song_id
-            )
-            ON CONFLICT (external_song_id)
-            DO UPDATE SET
-                title = EXCLUDED.title,
-                raw_lyrics = EXCLUDED.raw_lyrics
-            RETURNING id;
-            """
-        ),
-        {"title": title, "lyrics": lyrics, "external_song_id": external_song_id},
-    ).scalar_one()
+        insert_words(session, keys)
+        ids = word_ids(session, keys)
+        for section, tokens in sections.items():
+            insert_tokens(session, song_id, section, tokens, ids)
 
-    insert_tokens(session, song_id, "title", Tokeniser.tokenise_lyrics(title))
-    insert_tokens(session, song_id, "lyrics", Tokeniser.tokenise_lyrics(lyrics))
-
-    session.commit()
+        session.commit()
 
 
 def insert_tokens(
-    session: Session, song_id: int, section: str, tokens: list[Token]
+    session: Session,
+    song_id: int,
+    section: str,
+    tokens: list[Token],
+    ids: dict[str, int],
 ) -> None:
     for token in tokens:
-        vocab_id = None
-
-        if token.type == TokenType.WORD:
-            vocab_id = session.execute(
-                text(
-                    """
-                    SELECT id
-                    FROM vocabulary_words
-                    WHERE normalised=:word
-                    """
-                ),
-                {
-                    "word": token.normalised,
-                },
-            ).scalar_one_or_none()
-
-            if vocab_id is None:
-                vocab_id = session.execute(
-                    text("""
-                        INSERT INTO vocabulary_words(normalised)
-                        VALUES(:word)
-                        RETURNING id
-                    """),
-                    {"word": token.normalised},
-                ).scalar_one()
-                session.execute(
-                    text("""
-                        INSERT INTO word_embeddings(
-                            vocabulary_word_id,
-                            embedding,
-                            embedded_form
-                        )
-                        VALUES(:vocab_id, :embedding, :word)
-                    """),
-                    {
-                        "vocab_id": vocab_id,
-                        "embedding": EMBED_SERVICE.embed_text(token.normalised),
-                        "word": token.normalised,
-                    },
-                )
+        vocab_id = ids[token.normalised] if isinstance(token, WordToken) else None
 
         session.execute(
             text(

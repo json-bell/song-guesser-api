@@ -28,6 +28,11 @@ class FastTextEmbedder:
         result: Embedding = self._model.get_word_vector(text).tolist()
         return result
 
+    def words_with_counts(self) -> list[tuple[str, int]]:
+        """The model's whole dictionary, most common first, with each word's count."""
+        words, counts = self._model.get_words(include_freq=True)
+        return list(zip(words, (int(count) for count in counts)))
+
 
 # 3. Your business logic consumes the Protocol
 class EmbedService:
