@@ -24,6 +24,8 @@ paths:
   Shared table reads/writes live in `scripts/vocabulary_store.py`; the rules (usable keys,
   `VOCABULARY_SIZE`, `RAW_FORM_MIN_FREQUENCY_RATIO`) in `app/language/vocabulary.py`.
 - Every seeding step only adds what's missing, so each is safe to re-run.
+- Inserts are multi-row (`unnest` over array parameters, batches of `INSERT_BATCH_SIZE`):
+  never insert row by row in a loop, which costs one round trip per row.
 - Tokenising/normalising must go through `app/language/` so imported vocabulary matches how
   guesses are normalised at runtime. Changing `clean_text()`, `normalise()` or tokenising
   requires a re-seed.
