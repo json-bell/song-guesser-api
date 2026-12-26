@@ -18,9 +18,13 @@ word, and repeated words (`love love love`) all reveal at once.
   Layout (what to render) is kept separate from game state (what the player has found).
 - **Shared vocabulary.** Embeddings belong to unique normalised words (`vocabulary_words`), not
   to song positions — each word is embedded once across all songs.
-- **Pretrained embeddings, no training.** fastText `cc.en.300.bin`: the lyric corpus is far too
-  small to train on, and fastText's subword model handles plurals/conjugations reasonably.
-  Only the guess is embedded at runtime.
+- **A word is separate from its vector.** `vocabulary_words` says "this is a word";
+  `word_embeddings` holds its vector. Words can be listed (from fastText's word list, or from
+  songs) without the model, and embedded later in their own step.
+- **Pretrained embeddings, no training, none at runtime.** fastText `cc.en.300.bin`: the
+  lyric corpus is far too small to train on. Vectors are precomputed for the 200k most common
+  words plus every lyric word; the API never loads the 7GB model. Reasoning: the workspace's
+  `docs/planning/vocab-words/`.
 
 ## Data model (`sql/001_create_schema.sql`)
 
@@ -29,8 +33,9 @@ songs (id, title, raw_lyrics, external_song_id UNIQUE)
   └─< song_tokens (song_id, section title|lyrics, token_index, token_type word|formatting,
                    raw_text, word_length, vocabulary_word_id → vocabulary_words,
                    UNIQUE(song_id, section, token_index))
-vocabulary_words (normalised_word UNIQUE, embedding VECTOR(300), lemma_id → lemmas)
-lemmas (lemma UNIQUE)          -- lemmatiser is a stub; lemma == normalised word for now
+vocabulary_words (id, normalised UNIQUE)
+  └─ word_embeddings (vocabulary_word_id PK → vocabulary_words, embedding VECTOR(300),
+                      embedded_form)   -- at most one per word; the fastText spelling used
 ```
 
 ## Tokenising (`app/language/words.py`, `tokens.py`)
@@ -68,15 +73,30 @@ as received. Add new ones here and in `APOSTROPHE_VARIANTS` (or a new list) as t
    never depends on the third-party API (~200 songs, ~500KB). Skips existing files; sleeps
    0.25s between calls; re-run after a 429.
 2. `init_db` — executes `sql/001_create_schema.sql` statement by statement.
-3. `import_all_songs` → `import_song` per file: upsert the song on `external_song_id`, tokenise
-   the title and the lyrics the same way, look up / create a `vocabulary_words` row (embedding
-   it) per new normalised word, insert `song_tokens` with their `section`. One transaction per
-   song.
+3. `seed_words` (`make seed-words`, loads the model for its word list) — walks fastText's 2M
+   words, most common first, keys each like a lyric word (`normalise(clean_text(word))`), keeps
+   only **usable keys** (`'?[a-z0-9]+`, the only ones a guess or lyric can produce; shared with
+   guess validation), and inserts the first `VOCABULARY_SIZE` (200k) distinct ones (about
+   model word #313k). Rules: `app/language/vocabulary.py`.
+4. `seed_songs` → `import_song` per file (`make seed-songs`, **no model**): upsert the song on
+   `external_song_id`, tokenise the title and the lyrics the same way, insert any missing words
+   (each word token's key, plus the bare `x` for each piece `'x` so a guess `t` is known), and
+   insert `song_tokens` with their `section`. One transaction per song.
+5. `embed_words` (`make embed-words`, loads the model) — embeds every word without a vector,
+   so adding a song embeds only its new words. Each key's **embedded form** comes from one
+   walk of fastText's list with counts: the spelling that is exactly the key, unless the most
+   common other spelling is at least `RAW_FORM_MIN_FREQUENCY_RATIO` (5) times as frequent
+   (`I` for `i`, but `bell` over `Bell`, `rose` over `rosé`); a key fastText lacks is embedded
+   from itself (subwords). Casing in fastText carries meaning (`Bell` sits near surnames,
+   `bell` near `ring`), hence the rule. Fails if any word is left without a vector.
+
+`make seed` runs steps 3–5; `make reset-db` drops and recreates the database first.
 
 ## Guess flow (`app/features/game/service.py`)
 
-normalise guess (reject inside apostrophes) → embed → load all word tokens of the song with
-their embeddings → per token: key equals the guess or `'` + guess → reveal; else cosine similarity in Python; `≥ threshold` → similarity
+normalise guess (reject inside apostrophes) → look up its vector in `word_embeddings` (not in
+the vocabulary → empty lists, until 015's `unknown_word`; a word without a vector →
+`MissingEmbeddingError`, a 500) → load all word tokens of the song with their embeddings → per token: key equals the guess or `'` + guess → reveal; else cosine similarity in Python; `≥ threshold` → similarity
 match. This is O(words in song) per guess — fine at ~200 songs. Future option: push the
 similarity into SQL with pgvector's `<=>` operator (plus an ANN index if needed).
 

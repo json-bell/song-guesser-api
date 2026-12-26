@@ -84,8 +84,12 @@ game starts and sends the same values with every guess.
   no hint band. Not deduplicated against earlier guesses — the frontend keeps the best per
   token.
 - A song id with no tokens returns empty lists, not 404.
+- **A guess not in the vocabulary** (the 200k most common words plus every lyric word)
+  returns `200` with empty lists, for now; ticket 015 makes it `422 unknown_word`. A vocabulary
+  word with no stored vector (an unfinished seed) is a `500`.
 
 ## Health
 
 `GET /health/` → `{"msg": "success"}` · `GET /health/db` → `{"database": 1}` ·
-`GET /health/embedder` → `{"status", "embedding_dim", "model"}` or 503.
+`GET /health/vocabulary` → `{"words": 200k+, "embedded": …}`: the two should match after
+seeding; a gap means `make embed-words` didn't finish.

@@ -8,8 +8,9 @@ paths:
 ## Data pipeline conventions
 
 - Flow: `make download-songs` → `data/songs/<external_id>.json`
-  (`{song_id, song_title, lyrics}`) → `make reset-db` (drop DB, `init-db`, `seed`). See
-  `docs/architecture.md` § Import pipeline.
+  (`{song_id, song_title, lyrics}`) → `make reset-db` (drop DB, `init-db`, `seed`), where
+  `seed` = `seed-words` → `seed-songs` → `embed-words`. See `docs/architecture.md` § Import
+  pipeline.
 - Scripts run as modules from the repo root (`python -m scripts.<name>`) so `app.*` imports work.
 - `data/songs/` is committed on purpose (seeding must not depend on the third-party API). Keep
   downloads idempotent (skip existing files) and rate-limited.
@@ -19,7 +20,10 @@ paths:
   but unused). Schema changes currently mean editing the SQL and `make reset-db`; if adding
   numbered files, `scripts/init_db.py` only runs `001` today — update it.
 - `init_db.py` splits the SQL on `;` — don't use semicolons inside function bodies/strings.
-- Importing loads the 7GB fastText model at module import (`scripts/import_song.py`).
+- Only `seed-words` and `embed-words` load the 7GB model; `seed-songs` must stay model-free.
+  Shared table reads/writes live in `scripts/vocabulary_store.py`; the rules (usable keys,
+  `VOCABULARY_SIZE`, `RAW_FORM_MIN_FREQUENCY_RATIO`) in `app/language/vocabulary.py`.
+- Every seeding step only adds what's missing, so each is safe to re-run.
 - Tokenising/normalising must go through `app/language/` so imported vocabulary matches how
   guesses are normalised at runtime. Changing `clean_text()`, `normalise()` or tokenising
   requires a re-seed.

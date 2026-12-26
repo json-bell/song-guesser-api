@@ -5,15 +5,16 @@
 Backend for **Swiftle**, a Pedantle-style Taylor Swift lyric guessing game. FastAPI serves a
 song's lyric *layout* (word lengths + punctuation, never the hidden words) and scores each
 guessed word against every lyric word by cosine similarity of pretrained fastText embeddings
-(`cc.en.300.bin`, 300-dim), stored in Postgres via pgvector. The backend is **stateless** —
+(`cc.en.300.bin`, 300-dim), precomputed at seed time and stored in Postgres via pgvector. The
+API never loads the model. The backend is **stateless** —
 per-player game state lives entirely in the frontend (`../song-guesser-app`, separate repo).
 
-- Entry point: `app/main.py` (`create_application`; loads the fastText model once in `lifespan`).
+- Entry point: `app/main.py` (`create_application`).
 - Layout: `app/features/<feature>/` (router → service → schemas), `app/infra/` (db session,
   settings, DI, exception handlers), `app/language/` (tokenising, normalising, embeddings,
   similarity — no FastAPI/DB imports). Queries are raw SQL via `sqlalchemy.text()`, no ORM models.
-- Data: `data/songs/*.json` (raw lyrics, committed) → `make seed` → `songs`, `song_tokens`,
-  `vocabulary_words`, `lemmas` tables (`sql/001_create_schema.sql`).
+- Data: fastText's word list + `data/songs/*.json` (raw lyrics, committed) → `make seed` →
+  `songs`, `song_tokens`, `vocabulary_words`, `word_embeddings` (`sql/001_create_schema.sql`).
 
 **Read before changing endpoints or response shapes:** `docs/api-contract.md` — it's the
 single source of truth the frontend repo points at. Deeper design: `docs/architecture.md`.
@@ -33,6 +34,8 @@ below is wrong or missing, fix this section rather than trying variations. Make 
 | Pre-commit (all)   | `make check` (ruff format, flake8, mypy, pytest — also a git hook) |
 | Dev server         | `make start` (uvicorn :8000) — user runs it; don't start it    |
 | Rebuild DB + seed  | `make reset-db` (drops `swiftle`, recreates, `init-db`, `seed`) — user runs it; see RAM gotcha |
+| Seed, step by step | `make seed-words` (200k common words; model) → `make seed-songs` (songs + missing words; no model) → `make embed-words` (vectors for words without one; model). `make seed` runs all three |
+| Add a song         | `make seed-songs` then `make embed-words` (embeds only the new words) |
 | Download model     | `make download-model` (~7GB into `models/`, gitignored)         |
 | Re-fetch lyrics    | `make download-songs` (idempotent; re-run on HTTP 429)          |
 
@@ -48,11 +51,11 @@ allows 120 (`setup.cfg`).
 - **`ENV=test` selects `.env.test`** (`app/infra/settings.py`); `tests/conftest.py` sets it, and
   DB fixtures refuse to run unless the database name ends in `_test`. An exported
   `DATABASE_URL` still overrides both env files.
-- **The embedder loads a 7GB model** at app startup and in `scripts/import_song.py` at import
-  time. Tests must override `get_embed_service` with a fake rather than load it.
-- **RAM: only one copy of the model fits** (15GB machine). Never seed while `make start` is
-  running: ask the user to stop it, run `make reset-db`, and restart. A seed takes a few
-  minutes.
+- **Only `seed-words` and `embed-words` load the 7GB model** (`FastTextEmbedder`); loading it
+  and walking its 2M-word list takes ~25s. The API and `seed-songs` never load it, and tests
+  pass a fake model to the seeding functions.
+- **RAM: only one copy of the model fits** (15GB machine). The API no longer loads it, so
+  seeding can run alongside `make start`.
 - **Requires Postgres 16 + pgvector** (`postgresql-16-pgvector`); `DATABASE_URL` in `.env`
   (dev) and `.env.test` (tests).
 - **Schema changes** (no migrations yet): edit `sql/001_create_schema.sql`, then rebuild the
@@ -61,9 +64,8 @@ allows 120 (`setup.cfg`).
   the user's `make reset-db`.
 - `app/language/song.py` (`Song`, reads `app/data/parsed-songs/`) is legacy from the
   pre-database JSON-file approach and isn't used by the API.
-- `app/language/lemmatiser.py` is a stub (returns the word). `import_song.py` inserts a
-  `lemmas` row per *new vocabulary word* without `ON CONFLICT` — fine while lemma == word, but
-  it will hit the `UNIQUE(lemma)` constraint as soon as real lemmatising lands.
+- `scripts/analysis/` holds one-off checks run during 013's planning (vocabulary filtering,
+  casing); their output goes to `reports/` (gitignored).
 
 ## Keeping docs current
 
