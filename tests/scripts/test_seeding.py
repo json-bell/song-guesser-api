@@ -84,6 +84,28 @@ class TestImportSong:
         ).scalar_one()
         assert unlinked == 0
 
+    def test_stores_tokens_in_order(self, db_session):
+        import_song("Can't", "The rosé, can't", external_song_id="1")
+
+        rows = db_session.execute(
+            text(
+                """
+                SELECT token_type, raw_text, word_length
+                FROM song_tokens
+                WHERE section = 'lyrics'
+                ORDER BY token_index
+                """
+            )
+        ).all()
+        assert [tuple(row) for row in rows] == [
+            ("word", "The", 3),
+            ("word", "rosé", 4),
+            ("formatting", ", ", None),
+            ("word", "can", 3),
+            ("formatting", "'", None),
+            ("word", "t", 1),
+        ]
+
     def test_adds_no_embeddings(self, db_session):
         import_song("Can't", "The rosé can't", external_song_id="1")
 
