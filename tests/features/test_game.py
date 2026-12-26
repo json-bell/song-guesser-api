@@ -1,5 +1,9 @@
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
+
+from app.features.game.schemas import Thresholds
+from app.features.game.service import find_close_tokens
+from app.infra.db import engine
 
 
 def word(token_id: int, length: int) -> dict:
@@ -279,3 +283,45 @@ class TestGuessAccents:
             {"token_id": 30, "content": "rosé"},
             {"token_id": 31, "content": "Rosé"},
         ]
+
+
+class TestSimilarityInSql:
+    def test_only_close_tokens_leave_the_database(self, db_session, seeded_song):
+        thresholds = {
+            "lyrics": Thresholds(match=0.75, reveal=1),
+            "title": Thresholds(match=0.75, reveal=1),
+        }
+
+        # `hi` is 0.8 from `hello` (lyric token 1) and unrelated to every other word
+        close = find_close_tokens(db_session, seeded_song, 5, thresholds)
+
+        assert [(token_id, raw_text) for token_id, _, raw_text, _ in close] == [
+            (1, "hello")
+        ]
+
+    def test_the_lower_threshold_filters(self, db_session, seeded_song):
+        # A reveal threshold below the hint threshold still has to come back
+        thresholds = {
+            "lyrics": Thresholds(match=1, reveal=0.75),
+            "title": Thresholds(match=1, reveal=0.75),
+        }
+
+        close = find_close_tokens(db_session, seeded_song, 5, thresholds)
+
+        assert [token_id for token_id, *_ in close] == [1]
+
+    def test_no_vector_is_returned_to_python(self, client, seeded_song):
+        columns: list[str] = []
+
+        def record_columns(conn, cursor, statement, parameters, context, executemany):
+            columns.extend(column.name for column in cursor.description or [])
+
+        event.listen(engine, "after_cursor_execute", record_columns)
+        try:
+            response = client.get(f"/game/guess/{seeded_song}", params={"guess": "hi"})
+        finally:
+            event.remove(engine, "after_cursor_execute", record_columns)
+
+        assert response.status_code == 200
+        assert columns
+        assert "embedding" not in columns

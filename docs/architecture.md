@@ -106,11 +106,21 @@ dump creates the extension. The dump contains the lyrics: keep it out of anywher
 
 ## Guess flow (`app/features/game/service.py`)
 
-normalise guess (reject inside apostrophes) → look up its vector in `word_embeddings` (not in
-the vocabulary → empty lists, until 015's `unknown_word`; a word without a vector →
-`MissingEmbeddingError`, a 500) → load all word tokens of the song with their embeddings → per token: key equals the guess or `'` + guess → reveal; else cosine similarity in Python; `≥ threshold` → similarity
-match. This is O(words in song) per guess — fine at ~200 songs. Future option: push the
-similarity into SQL with pgvector's `<=>` operator (plus an ANN index if needed).
+Validate and normalise the guess, then three small queries; no vector ever leaves Postgres:
+
+1. **Check** (`find_guess_word`): the guess's word id and whether it has a vector. Not in the
+   vocabulary → empty lists (until 015's `unknown_word`); no vector → `MissingEmbeddingError`,
+   a 500.
+2. **Vector query** (`find_close_tokens`): pgvector scores the song's word tokens
+   (`1 - (embedding <=> guess)`, the guess's vector fetched inside the query) and returns only
+   those at or above their section's lower threshold (the smaller of hint and reveal).
+3. **Word query** (`find_matching_tokens`): the song's tokens whose key is the guess or
+   `'` + guess.
+
+Python merges by token ID: a word match or similarity ≥ the reveal threshold is a reveal;
+otherwise similarity ≥ the hint threshold is a hint. Both lists are ordered by token ID.
+A guess moves a few hundred bytes instead of ~0.5MB of vectors (ticket 014). No vector index:
+each query only scans one song's ~400 tokens.
 
 ## Open questions / future ideas
 
