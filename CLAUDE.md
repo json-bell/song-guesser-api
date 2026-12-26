@@ -11,8 +11,9 @@ per-player game state lives entirely in the frontend (`../song-guesser-app`, sep
 
 - Entry point: `app/main.py` (`create_application`).
 - Layout: `app/features/<feature>/` (router → service → schemas), `app/infra/` (db session,
-  settings, DI, exception handlers), `app/language/` (tokenising, normalising, embeddings,
-  similarity — no FastAPI/DB imports). Queries are raw SQL via `sqlalchemy.text()`, no ORM models.
+  settings, DI, exception handlers), `app/language/` (tokenising, normalising, vocabulary
+  rules, the seeding-only embedder — no FastAPI/DB imports). Guess similarity runs in
+  Postgres (pgvector). Queries are raw SQL via `sqlalchemy.text()`, no ORM models.
 - Data: fastText's word list + `data/songs/*.json` (raw lyrics, committed) → `make seed` →
   `songs`, `song_tokens`, `vocabulary_words`, `word_embeddings` (`sql/001_create_schema.sql`).
 
