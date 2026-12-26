@@ -61,7 +61,7 @@ def clean_database(db_session: Session) -> None:
     db_session.execute(
         text(
             """
-            TRUNCATE TABLE song_tokens, vocabulary_words, lemmas, songs
+            TRUNCATE TABLE song_tokens, word_embeddings, vocabulary_words, songs
             RESTART IDENTITY CASCADE
             """
         )
@@ -82,8 +82,16 @@ def insert_vocabulary(db_session: Session, words: dict[int, str]) -> None:
         db_session.execute(
             text(
                 """
-                INSERT INTO vocabulary_words (id, normalised_word, embedding)
-                VALUES (:id, :word, :embedding)
+                INSERT INTO vocabulary_words (id, normalised) VALUES (:id, :word)
+                """
+            ),
+            {"id": vocabulary_id, "word": word},
+        )
+        db_session.execute(
+            text(
+                """
+                INSERT INTO word_embeddings (vocabulary_word_id, embedding, embedded_form)
+                VALUES (:id, :embedding, :word)
                 """
             ),
             {"id": vocabulary_id, "word": word, "embedding": FAKE_VECTORS[word]},

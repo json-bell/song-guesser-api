@@ -17,6 +17,8 @@ paths:
   `tests/features/conftest.py` so `tests/language/` never needs a DB — keep them out of the root
   conftest.
 - Seed fixtures must satisfy the schema: `songs.external_song_id` is `NOT NULL UNIQUE`, and
-  `song_tokens.vocabulary_word_id` must reference an inserted `vocabulary_words` row.
+  `song_tokens.vocabulary_word_id` must reference an inserted `vocabulary_words` row, and a
+  word needs a `word_embeddings` row for guesses to score against it (`insert_vocabulary`
+  writes both).
 - Assert against the real response shape in `docs/api-contract.md` (`token_id`, `token_type`,
   `length`/`content`), and remember exact matches land in `reveals`, not `similarities`.

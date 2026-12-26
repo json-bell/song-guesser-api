@@ -8,20 +8,23 @@ CREATE TABLE songs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE lemmas (
-    id BIGSERIAL PRIMARY KEY,
-    lemma TEXT NOT NULL UNIQUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
+-- "This is a word": every guessable or lyric key. Its vector lives in word_embeddings.
 CREATE TABLE vocabulary_words (
     id BIGSERIAL PRIMARY KEY,
 
-    normalised_word TEXT NOT NULL UNIQUE,
+    normalised TEXT NOT NULL UNIQUE,
 
-    lemma_id BIGINT REFERENCES lemmas(id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- "This is its vector": at most one per word (the shared primary key), filled in by
+-- `make embed-words`. embedded_form is the fastText spelling the vector came from.
+CREATE TABLE word_embeddings (
+    vocabulary_word_id BIGINT PRIMARY KEY REFERENCES vocabulary_words(id),
 
     embedding VECTOR(300) NOT NULL,
+
+    embedded_form TEXT NOT NULL,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -66,4 +69,4 @@ CREATE INDEX idx_song_tokens_vocab
 ON song_tokens(vocabulary_word_id);
 
 CREATE UNIQUE INDEX idx_vocab_word
-ON vocabulary_words(normalised_word);
+ON vocabulary_words(normalised);

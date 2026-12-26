@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 from app.language.tokens import Token, TokenType, Tokeniser
 from app.language.words import clean_text
 
-from app.language.lemmatiser import get_lemma
 from app.language.embedder import FastTextEmbedder, EmbedService
 
 EMBED_SERVICE = EmbedService(FastTextEmbedder())
@@ -60,7 +59,7 @@ def insert_tokens(
                     """
                     SELECT id
                     FROM vocabulary_words
-                    WHERE normalised_word=:word
+                    WHERE normalised=:word
                     """
                 ),
                 {
@@ -69,43 +68,29 @@ def insert_tokens(
             ).scalar_one_or_none()
 
             if vocab_id is None:
-                lemma = get_lemma(token.normalised)
-                lemma_id = session.execute(
-                    text("""
-                        INSERT INTO lemmas(
-                            lemma
-                        )
-                        VALUES(
-                            :lemma
-                        )
-                        RETURNING id
-                    """),
-                    {
-                        "lemma": lemma,
-                    },
-                ).scalar_one()
-
-                embedding = EMBED_SERVICE.embed_text(token.normalised)
                 vocab_id = session.execute(
                     text("""
-                        INSERT INTO vocabulary_words(
-                            normalised_word,
-                            lemma_id,
-                            embedding
-                        )
-                        VALUES(
-                            :word,
-                            :lemma_id,
-                            :embedding
-                        )
+                        INSERT INTO vocabulary_words(normalised)
+                        VALUES(:word)
                         RETURNING id
                     """),
-                    {
-                        "word": token.normalised,
-                        "lemma_id": lemma_id,
-                        "embedding": embedding,
-                    },
+                    {"word": token.normalised},
                 ).scalar_one()
+                session.execute(
+                    text("""
+                        INSERT INTO word_embeddings(
+                            vocabulary_word_id,
+                            embedding,
+                            embedded_form
+                        )
+                        VALUES(:vocab_id, :embedding, :word)
+                    """),
+                    {
+                        "vocab_id": vocab_id,
+                        "embedding": EMBED_SERVICE.embed_text(token.normalised),
+                        "word": token.normalised,
+                    },
+                )
 
         session.execute(
             text(

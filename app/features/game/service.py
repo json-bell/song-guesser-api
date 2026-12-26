@@ -117,14 +117,17 @@ def calculate_word_similarity(
             SELECT
                 song_tokens.id AS token_id,
                 song_tokens.section,
-                vocabulary_words.embedding,
+                word_embeddings.embedding,
                 song_tokens.raw_text,
-                vocabulary_words.normalised_word
+                vocabulary_words.normalised
 
             FROM song_tokens
 
             JOIN vocabulary_words
                 ON vocabulary_words.id = song_tokens.vocabulary_word_id
+
+            JOIN word_embeddings
+                ON word_embeddings.vocabulary_word_id = vocabulary_words.id
 
             WHERE
                 song_tokens.song_id = :song_id
@@ -140,7 +143,7 @@ def calculate_word_similarity(
     reveals = []
 
     for row in rows:
-        if row["normalised_word"] in matching_words:
+        if row["normalised"] in matching_words:
             reveals.append(
                 Reveal(
                     token_id=row["token_id"],
