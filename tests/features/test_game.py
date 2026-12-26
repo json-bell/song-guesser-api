@@ -122,14 +122,20 @@ class TestGuess:
 
         assert response.json()["similarities"] == []
 
-    def test_unknown_guess_returns_empty_lists(self, client, seeded_song):
-        # Not in the vocabulary. 015 turns this into a `422 unknown_word`.
+    def test_unknown_guess_is_rejected(self, client, seeded_song):
         response = client.get(f"/game/guess/{seeded_song}", params={"guess": "zebra"})
 
-        assert response.status_code == 200
-        data = response.json()
-        assert data["similarities"] == []
-        assert data["reveals"] == []
+        assert response.status_code == 422
+        assert response.json() == {
+            "detail": '"zebra" isn\'t a word we know.',
+            "code": "unknown_word",
+        }
+
+    def test_guess_on_a_missing_song_is_404(self, client, seeded_song):
+        response = client.get("/game/guess/999", params={"guess": "hello"})
+
+        assert response.status_code == 404
+        assert response.json()["code"] == "song_not_found"
 
     def test_word_without_embedding_is_a_server_error(
         self, client, seeded_song, db_session
@@ -222,7 +228,10 @@ class TestDifficulty:
             f"/game/guess/{seeded_song}", params={"guess": "hello", param: value}
         )
 
+        # FastAPI's own validation error, unchanged: a list of problems, no `code`
         assert response.status_code == 422
+        assert "code" not in response.json()
+        assert isinstance(response.json()["detail"], list)
 
 
 class TestGuessContractions:
