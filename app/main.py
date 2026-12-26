@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.features.game.router import router as game_router
 from app.features.health.router import router as health_router
+from app.features.songs.router import router as songs_router
 
 
 from app.infra.exceptions.handlers import register_exception_handlers
@@ -26,6 +27,7 @@ def create_application() -> FastAPI:
 
     app.include_router(game_router)
     app.include_router(health_router)
+    app.include_router(songs_router)
 
     return app
 

@@ -18,6 +18,16 @@ class SongNotFoundError(DomainError):
         super().__init__(f"Song with ID {song_id} not found.")
 
 
+class NoSongsError(DomainError):
+    """Raised when a random song is asked for but the database has none (not seeded)."""
+
+    status_code = 404
+    code = "no_songs"
+
+    def __init__(self) -> None:
+        super().__init__("There are no songs to pick from.")
+
+
 class InvalidGuessError(DomainError):
     """Raised when a guess isn't one valid piece: anything but letters, digits and
     apostrophes (`don't!`, `café`, `can't stop`), repeated apostrophes, or a contraction
