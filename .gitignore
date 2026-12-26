@@ -24,3 +24,6 @@ docs/archive/
 
 # One-off analysis output (scripts/analysis/)
 /reports/
+
+# Database dumps (make dump-db): seeded data, including the lyrics
+/dumps/

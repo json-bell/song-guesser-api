@@ -3,7 +3,7 @@ VENV_BIN := .venv/bin
 PYTHON := $(VENV_BIN)/python
 
 .PHONY: venv install install-precommit start test format lint check freeze \
-	init-db seed-words seed-songs embed-words seed reset-db
+	init-db seed-words seed-songs embed-words seed reset-db dump-db restore-db
 
 # ------------------------
 # Environment
@@ -48,6 +48,25 @@ reset-db:
 	createdb swiftle
 	make init-db
 	make seed
+
+# The database URL the app uses (.env, or .env.test with ENV=test). Lines using it start with
+# @ so make doesn't echo the password.
+APP_DATABASE_URL = $(shell ENV=$(ENV) $(PYTHON) -c "from app.infra.settings import settings; print(settings.database_url)")
+DUMP_FILE := dumps/swiftle.dump
+
+dump-db: ## Dump the seeded local database to dumps/swiftle.dump (for Neon or recovery)
+	@mkdir -p dumps
+	@echo "Dumping to $(DUMP_FILE)..."
+	@pg_dump --format=custom --no-owner --no-acl --file=$(DUMP_FILE) "$(APP_DATABASE_URL)"
+	@ls -lh $(DUMP_FILE)
+
+restore-db: ## Replace TARGET_URL's tables with dumps/swiftle.dump (e.g. Neon)
+	@test -n "$(TARGET_URL)" || (echo "Usage: make restore-db TARGET_URL=postgresql://..." && exit 1)
+	@test "$(TARGET_URL)" != "$(APP_DATABASE_URL)" || (echo "Refusing: TARGET_URL is this app's own database" && exit 1)
+	@echo "Restoring $(DUMP_FILE)..."
+	@pg_restore --no-owner --no-acl --clean --if-exists --single-transaction --exit-on-error \
+		--dbname="$(TARGET_URL)" $(DUMP_FILE)
+	@echo "Done."
 
 # ------------------------
 # Run & test

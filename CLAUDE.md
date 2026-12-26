@@ -36,6 +36,7 @@ below is wrong or missing, fix this section rather than trying variations. Make 
 | Rebuild DB + seed  | `make reset-db` (drops `swiftle`, recreates, `init-db`, `seed`) — user runs it; see RAM gotcha |
 | Seed, step by step | `make seed-words` (200k common words; model) → `make seed-songs` (songs + missing words; no model) → `make embed-words` (vectors for words without one; model). `make seed` runs all three |
 | Add a song         | `make seed-songs` then `make embed-words` (embeds only the new words) |
+| Copy the DB        | `make dump-db` (→ `dumps/swiftle.dump`, gitignored) then `make restore-db TARGET_URL=…` (replaces the target's tables; refuses the app's own DB). How production (Neon) gets seeded |
 | Download model     | `make download-model` (~7GB into `models/`, gitignored)         |
 | Re-fetch lyrics    | `make download-songs` (idempotent; re-run on HTTP 429)          |
 

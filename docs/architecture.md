@@ -99,6 +99,11 @@ with `%.9g` (exact for float32). Measured locally: 200k words ~5s, 200k embeddin
 220 songs ~12s. Against a remote database this is the difference between ~400 round trips
 and ~500k.
 
+**Production is seeded by copying, not by seeding remotely:** seed locally (where the model
+is), `make dump-db` (a compressed `pg_dump`), then `make restore-db TARGET_URL=…`, which loads
+it with `COPY` in one transaction. The target needs Postgres 16+ with pgvector available; the
+dump creates the extension. The dump contains the lyrics: keep it out of anywhere public.
+
 ## Guess flow (`app/features/game/service.py`)
 
 normalise guess (reject inside apostrophes) → look up its vector in `word_embeddings` (not in
