@@ -16,6 +16,7 @@ from app.infra.exceptions.errors import (
     InvalidGuessError,
     MissingEmbeddingError,
     SongNotFoundError,
+    UnknownWordError,
 )
 
 
@@ -24,26 +25,7 @@ def get_song_structure(
     song_id: int,
 ):  # -> GameStartResponse:
 
-    song = (
-        db.execute(
-            text(
-                """
-            SELECT
-                id
-            FROM songs
-            WHERE id = :song_id
-            """
-            ),
-            {
-                "song_id": song_id,
-            },
-        )
-        .mappings()
-        .first()
-    )
-
-    if not song:
-        raise SongNotFoundError(song_id)
+    ensure_song_exists(db, song_id)
 
     rows = db.execute(
         text(
@@ -89,10 +71,19 @@ def get_song_structure(
             )
 
     return GameStartResponse(
-        song_id=song["id"],
+        song_id=song_id,
         title_tokens=tokens["title"],
         tokens=tokens["lyrics"],
     )
+
+
+def ensure_song_exists(db: Session, song_id: int) -> None:
+    exists = db.execute(
+        text("SELECT EXISTS (SELECT 1 FROM songs WHERE id = :song_id)"),
+        {"song_id": song_id},
+    ).scalar_one()
+    if not exists:
+        raise SongNotFoundError(song_id)
 
 
 def calculate_word_similarity(
@@ -109,10 +100,8 @@ def calculate_word_similarity(
         raise InvalidGuessError(guess)
     normalised_guess = normalise(cleaned_guess)
 
+    ensure_song_exists(db, song_id)
     guess_word_id = find_guess_word(db, normalised_guess)
-    if guess_word_id is None:
-        # Not in the vocabulary. 015 turns this into a `422 unknown_word`.
-        return GuessResponse(guess=normalised_guess, similarities=[], reveals=[])
 
     close_tokens = find_close_tokens(db, song_id, guess_word_id, thresholds)
     # A bare ending fills the gap after a shown apostrophe: `t` also reveals `'t`.
@@ -144,29 +133,31 @@ def calculate_word_similarity(
     )
 
 
-def find_guess_word(db: Session, normalised_guess: str) -> int | None:
-    """The guess's vocabulary word id, or None if it isn't in the vocabulary. Raises if the
-    word has no vector (an unfinished seed). Checks for the vector without fetching it."""
+def find_guess_word(db: Session, normalised_guess: str) -> int:
+    """The guess's vocabulary word id. One query that always returns one row, saying
+    whether the guess is a word and whether it has a vector, without fetching the vector."""
     row = (
         db.execute(
             text(
                 """
                 SELECT
                     vocabulary_words.id,
+                    vocabulary_words.id IS NOT NULL AS is_word,
                     word_embeddings.vocabulary_word_id IS NOT NULL AS has_embedding
-                FROM vocabulary_words
+                FROM (SELECT CAST(:guess AS text) AS normalised) AS guess
+                LEFT JOIN vocabulary_words
+                    ON vocabulary_words.normalised = guess.normalised
                 LEFT JOIN word_embeddings
                     ON word_embeddings.vocabulary_word_id = vocabulary_words.id
-                WHERE vocabulary_words.normalised = :guess
                 """
             ),
             {"guess": normalised_guess},
         )
         .mappings()
-        .first()
+        .one()
     )
-    if row is None:
-        return None
+    if not row["is_word"]:
+        raise UnknownWordError(normalised_guess)
     if not row["has_embedding"]:
         raise MissingEmbeddingError(normalised_guess)
     return row["id"]

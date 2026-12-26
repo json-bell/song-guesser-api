@@ -68,7 +68,24 @@ class TestStartGame:
         response = client.get("/game/start/999")
 
         assert response.status_code == 404
-        assert response.json() == {"detail": "Song with ID 999 not found."}
+        assert response.json() == {
+            "detail": "Song with ID 999 not found.",
+            "code": "song_not_found",
+        }
+
+    def test_unexpected_error_still_has_a_code(self, client, monkeypatch):
+        def crash(*args, **kwargs):
+            raise RuntimeError("database exploded")
+
+        monkeypatch.setattr("app.features.game.service.get_song_structure", crash)
+
+        response = client.get("/game/start/1")
+
+        assert response.status_code == 500
+        assert response.json() == {
+            "detail": "Something went wrong.",
+            "code": "internal_error",
+        }
 
 
 class TestGuess:
@@ -105,14 +122,20 @@ class TestGuess:
 
         assert response.json()["similarities"] == []
 
-    def test_unknown_guess_returns_empty_lists(self, client, seeded_song):
-        # Not in the vocabulary. 015 turns this into a `422 unknown_word`.
+    def test_unknown_guess_is_rejected(self, client, seeded_song):
         response = client.get(f"/game/guess/{seeded_song}", params={"guess": "zebra"})
 
-        assert response.status_code == 200
-        data = response.json()
-        assert data["similarities"] == []
-        assert data["reveals"] == []
+        assert response.status_code == 422
+        assert response.json() == {
+            "detail": '"zebra" isn\'t a word we know.',
+            "code": "unknown_word",
+        }
+
+    def test_guess_on_a_missing_song_is_404(self, client, seeded_song):
+        response = client.get("/game/guess/999", params={"guess": "hello"})
+
+        assert response.status_code == 404
+        assert response.json()["code"] == "song_not_found"
 
     def test_word_without_embedding_is_a_server_error(
         self, client, seeded_song, db_session
@@ -125,6 +148,7 @@ class TestGuess:
         response = client.get(f"/game/guess/{seeded_song}", params={"guess": "ghost"})
 
         assert response.status_code == 500
+        assert response.json()["code"] == "missing_embedding"
 
     def test_exact_match_reveals_title_and_lyric_words(self, client, seeded_song):
         response = client.get(f"/game/guess/{seeded_song}", params={"guess": "brave"})
@@ -204,7 +228,10 @@ class TestDifficulty:
             f"/game/guess/{seeded_song}", params={"guess": "hello", param: value}
         )
 
+        # FastAPI's own validation error, unchanged: a list of problems, no `code`
         assert response.status_code == 422
+        assert "code" not in response.json()
+        assert isinstance(response.json()["detail"], list)
 
 
 class TestGuessContractions:

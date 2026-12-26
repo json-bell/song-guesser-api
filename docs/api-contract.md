@@ -8,6 +8,23 @@ Base URL: local dev `http://localhost:8000` (frontend reads it from `NEXT_PUBLIC
 CORS allows only `http://localhost:3000` (`app/main.py`) — deployed frontends need adding there.
 Interactive docs: `/docs` (FastAPI Swagger).
 
+## Errors
+
+Every error the API writes is `{"detail": "…", "code": "…"}`. Branch on `code`; `detail` is a
+human-readable message and may change.
+
+| Status | `code` | When |
+| ------ | ------ | ---- |
+| 404 | `song_not_found` | `/game/start/{id}` or `/game/guess/{id}` on a song that doesn't exist |
+| 404 | `no_songs` | `/songs/random` on an unseeded database |
+| 422 | `invalid_guess` | The guess isn't one valid piece (see the guess rules below) |
+| 422 | `unknown_word` | A valid guess that isn't in the vocabulary: `"xyzzy" isn't a word we know.` |
+| 500 | `missing_embedding` | The guess is in the vocabulary but has no vector (an unfinished seed) |
+| 500 | `internal_error` | Anything unexpected: `detail` is always `Something went wrong.` |
+
+The one exception: **FastAPI's own request validation** (e.g. a threshold outside `0`–`1`)
+returns its standard `422` with `detail` as a list of problems and no `code`.
+
 ## `GET /game/start/{song_id}`
 
 Returns the song layout: the title and the lyrics, each as tokens. **Never** includes the text
@@ -44,7 +61,7 @@ of word tokens — only their length.
   the `data/songs/<id>.json` / `external_song_id` number, and can change on a reseed.
 - `title_tokens` follow exactly the same rules as `tokens`. Titles are tokenised as stored,
   version suffixes such as `(Taylor’s version)` included.
-- `404 {"detail": "Song with ID … not found."}` if the song doesn't exist.
+- `404` `song_not_found` if the song doesn't exist.
 
 ## `GET /game/guess/{song_id}?guess=<word>&<thresholds>`
 
@@ -83,10 +100,20 @@ game starts and sends the same values with every guess.
   threshold of `1` turns hints off; a reveal threshold below the hint threshold just leaves
   no hint band. Not deduplicated against earlier guesses — the frontend keeps the best per
   token.
-- A song id with no tokens returns empty lists, not 404.
-- **A guess not in the vocabulary** (the 200k most common words plus every lyric word)
-  returns `200` with empty lists, for now; ticket 015 makes it `422 unknown_word`. A vocabulary
-  word with no stored vector (an unfinished seed) is a `500`.
+- Checked in this order: an invalid guess → `422 invalid_guess`; a song that doesn't exist →
+  `404 song_not_found`; a guess not in the vocabulary (the 200k most common words plus every
+  lyric word) → `422 unknown_word`; a vocabulary word with no stored vector →
+  `500 missing_embedding`.
+
+## `GET /songs/random`
+
+```json
+{ "song_id": 42 }
+```
+
+- A random song that exists, for the app's random button. Sent with
+  `Cache-Control: no-store`: every call can differ.
+- `404` `no_songs` if the database has no songs.
 
 ## Health
 

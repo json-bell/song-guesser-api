@@ -18,6 +18,7 @@ FAKE_VECTORS = {
     "can": vector_300(6),
     "'t": vector_300(7),
     "em": vector_300(8),
+    "'em": vector_300(10),
     "t": similar_vector(7, 0.74),
     "rose": vector_300(9),
     # Close to "hello" / "brave" but below the reveal threshold of 1
@@ -170,8 +171,8 @@ def seeded_contraction_song(db_session: Session) -> int:
         ),
         {"title": "Can't", "lyrics": "can't 'em"},
     )
-    # Seeding adds the bare `t` for the `'t` piece
-    insert_vocabulary(db_session, {20: "can", 21: "'t", 22: "em", 23: "t"})
+    # Seeding adds the bare `t` for the `'t` piece; `'em` is a common word, never a token
+    insert_vocabulary(db_session, {20: "can", 21: "'t", 22: "em", 23: "t", 24: "'em"})
     db_session.execute(
         text(
             """
