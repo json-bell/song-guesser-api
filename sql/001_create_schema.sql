@@ -67,6 +67,3 @@ ON song_tokens(song_id);
 
 CREATE INDEX idx_song_tokens_vocab
 ON song_tokens(vocabulary_word_id);
-
-CREATE UNIQUE INDEX idx_vocab_word
-ON vocabulary_words(normalised);
