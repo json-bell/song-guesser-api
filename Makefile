@@ -2,7 +2,8 @@ ENV ?= dev
 VENV_BIN := .venv/bin
 PYTHON := $(VENV_BIN)/python
 
-.PHONY: venv install install-precommit start test format lint check freeze
+.PHONY: venv install install-precommit start test format lint check freeze \
+	init-db seed-words seed-songs embed-words seed reset-db
 
 # ------------------------
 # Environment
@@ -31,8 +32,16 @@ download-songs:
 init-db:
 	$(PYTHON) -m scripts.init_db
 
-seed:
-	$(PYTHON) -m scripts.import_all_songs
+seed-words: ## Step 1: the most common words (loads the model)
+	$(PYTHON) -m scripts.seed_words
+
+seed-songs: ## Step 2: songs and their tokens, adding missing words (no model)
+	$(PYTHON) -m scripts.seed_songs
+
+embed-words: ## Step 3: vectors for words without one (loads the model)
+	$(PYTHON) -m scripts.embed_words
+
+seed: seed-words seed-songs embed-words ## All three steps, in order
 
 reset-db:
 	psql $(DATABASE_URL) -c "DROP DATABASE IF EXISTS swiftle WITH (FORCE);"

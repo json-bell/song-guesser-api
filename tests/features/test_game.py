@@ -1,4 +1,5 @@
 import pytest
+from sqlalchemy import text
 
 
 def word(token_id: int, length: int) -> dict:
@@ -100,12 +101,26 @@ class TestGuess:
 
         assert response.json()["similarities"] == []
 
-    def test_unrelated_guess_matches_nothing(self, client, seeded_song):
+    def test_unknown_guess_returns_empty_lists(self, client, seeded_song):
+        # Not in the vocabulary. 015 turns this into a `422 unknown_word`.
         response = client.get(f"/game/guess/{seeded_song}", params={"guess": "zebra"})
 
+        assert response.status_code == 200
         data = response.json()
         assert data["similarities"] == []
         assert data["reveals"] == []
+
+    def test_word_without_embedding_is_a_server_error(
+        self, client, seeded_song, db_session
+    ):
+        db_session.execute(
+            text("INSERT INTO vocabulary_words (id, normalised) VALUES (99, 'ghost')")
+        )
+        db_session.commit()
+
+        response = client.get(f"/game/guess/{seeded_song}", params={"guess": "ghost"})
+
+        assert response.status_code == 500
 
     def test_exact_match_reveals_title_and_lyric_words(self, client, seeded_song):
         response = client.get(f"/game/guess/{seeded_song}", params={"guess": "brave"})
@@ -140,10 +155,11 @@ class TestDifficulty:
         assert data["reveals"] == [{"token_id": 1, "content": "hello"}]
 
     def test_title_and_lyric_thresholds_are_independent(self, client, seeded_song):
-        # "bold" is 0.7 from "brave", which is both lyric token 2 and title token 5
+        # "bold" is 0.7 from "brave", which is both lyric token 2 and title token 5.
+        # 0.69, not 0.7: vectors are stored as 32-bit floats, so 0.7 comes back as 0.6999…
         response = client.get(
             f"/game/guess/{seeded_song}",
-            params={"guess": "bold", "reveal_threshold": 0.7},
+            params={"guess": "bold", "reveal_threshold": 0.69},
         )
 
         data = response.json()

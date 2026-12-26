@@ -1,9 +1,5 @@
-from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
-from app.language.embedder import FastTextEmbedder, EmbedService
-
 
 from app.features.game.router import router as game_router
 from app.features.health.router import router as health_router
@@ -14,14 +10,9 @@ from app.infra.exceptions.handlers import register_exception_handlers
 
 def create_application() -> FastAPI:
 
-    @asynccontextmanager
-    async def lifespan(app: FastAPI):
-        embedder = FastTextEmbedder()
-        app.state.embed_service = EmbedService(embedder)
-
-        yield
-
-    app = FastAPI(lifespan=lifespan, title="Song Guesser API")
+    # Guesses read precomputed vectors from the database: the fastText model is only
+    # loaded by the seeding scripts, never by the API.
+    app = FastAPI(title="Song Guesser API")
 
     app.add_middleware(
         CORSMiddleware,

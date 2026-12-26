@@ -1,9 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from app.language.embedder import EmbedService
 
-from app.infra.dependencies import get_db, get_embed_service
+from app.infra.dependencies import get_db
 
 
 router = APIRouter(
@@ -25,23 +24,21 @@ def db_health(db: Session = Depends(get_db)):
     return {"database": result.scalar()}
 
 
-@router.get("/embedder")
-def embedder_health(
-    embed_service: EmbedService = Depends(get_embed_service),
-):
-    test_text = "health"
-
-    try:
-        embedding = embed_service.embed_text(test_text)
-
-        return {
-            "status": "ok",
-            "embedding_dim": len(embedding),
-            "model": embed_service.model_name,
-        }
-
-    except Exception as e:
-        raise HTTPException(
-            status_code=503,
-            detail=f"Embedder unavailable: {str(e)}",
+@router.get("/vocabulary")
+def vocabulary_health(db: Session = Depends(get_db)):
+    """How many words the vocabulary holds, and how many have a vector. They should match
+    after seeding; a gap means `make embed-words` didn't finish."""
+    counts = (
+        db.execute(
+            text(
+                """
+                SELECT
+                    (SELECT count(*) FROM vocabulary_words) AS words,
+                    (SELECT count(*) FROM word_embeddings) AS embedded
+                """
+            )
         )
+        .mappings()
+        .one()
+    )
+    return {"words": counts["words"], "embedded": counts["embedded"]}

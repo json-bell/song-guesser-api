@@ -1,3 +1,7 @@
+"""Step 2, `make seed-songs`: every song in data/songs, tokenised, with any missing words
+added to the vocabulary. Needs no model: `make embed-words` gives new words their vectors.
+"""
+
 from pathlib import Path
 import json
 
