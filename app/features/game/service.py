@@ -10,12 +10,15 @@ from .schemas import (
     Thresholds,
 )
 
-from app.language.embedder import EmbedService
 from app.language.words import clean_guess, is_valid_guess_piece, normalise
 
 from app.language.similarity import cosine_similarity
 
-from app.infra.exceptions.errors import InvalidGuessError, SongNotFoundError
+from app.infra.exceptions.errors import (
+    InvalidGuessError,
+    MissingEmbeddingError,
+    SongNotFoundError,
+)
 
 
 def get_song_structure(
@@ -98,7 +101,6 @@ def calculate_word_similarity(
     db: Session,
     song_id: int,
     guess: str,
-    embed_service: EmbedService,
     thresholds: dict[str, Thresholds],
 ) -> GuessResponse:
 
@@ -109,7 +111,28 @@ def calculate_word_similarity(
     # A bare ending fills the gap after a shown apostrophe: `t` also reveals `'t`.
     matching_words = {normalised_guess, "'" + normalised_guess}
 
-    guess_embedding = embed_service.embed_text(normalised_guess)
+    guess_word = (
+        db.execute(
+            text(
+                """
+                SELECT word_embeddings.embedding
+                FROM vocabulary_words
+                LEFT JOIN word_embeddings
+                    ON word_embeddings.vocabulary_word_id = vocabulary_words.id
+                WHERE vocabulary_words.normalised = :guess
+                """
+            ),
+            {"guess": normalised_guess},
+        )
+        .mappings()
+        .first()
+    )
+    if guess_word is None:
+        # Not in the vocabulary. 015 turns this into a `422 unknown_word`.
+        return GuessResponse(guess=normalised_guess, similarities=[], reveals=[])
+    if guess_word["embedding"] is None:
+        raise MissingEmbeddingError(normalised_guess)
+    guess_embedding = guess_word["embedding"]
 
     rows = db.execute(
         text(

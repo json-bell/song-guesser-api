@@ -8,7 +8,7 @@ from fastapi import (
 
 from sqlalchemy.orm import Session
 
-from app.infra.dependencies import get_db, get_embed_service
+from app.infra.dependencies import get_db
 
 from . import schemas, service
 
@@ -50,14 +50,12 @@ def submit_guess(
     title_threshold: Threshold = DEFAULT_MATCH_THRESHOLD,
     title_reveal_threshold: Threshold = DEFAULT_REVEAL_THRESHOLD,
     db: Session = Depends(get_db),
-    embed_service=Depends(get_embed_service),
 ):
 
     return service.calculate_word_similarity(
         db=db,
         song_id=song_id,
         guess=guess,
-        embed_service=embed_service,
         thresholds={
             "lyrics": schemas.Thresholds(match=threshold, reveal=reveal_threshold),
             "title": schemas.Thresholds(

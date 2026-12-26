@@ -6,8 +6,6 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.infra.db import SessionLocal, engine
-from app.infra.dependencies import get_embed_service
-from app.language.embedder import EmbedService
 from app.main import app
 from tests.helpers.embeddings import similar_vector, vector_300
 
@@ -26,16 +24,6 @@ FAKE_VECTORS = {
     "hi": similar_vector(0, 0.8),
     "bold": similar_vector(2, 0.7),
 }
-UNKNOWN_WORD_VECTOR = vector_300(5)
-
-
-class FakeEmbedder:
-    """Deterministic stand-in for fastText, so tests never load the 7GB model."""
-
-    model_name = "fake-test-model"
-
-    def embed(self, text: str) -> list[float]:
-        return FAKE_VECTORS.get(text, UNKNOWN_WORD_VECTOR)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -71,10 +59,8 @@ def clean_database(db_session: Session) -> None:
 
 @pytest.fixture
 def client() -> Generator[TestClient]:
-    app.dependency_overrides[get_embed_service] = lambda: EmbedService(FakeEmbedder())
-    # Not used as a context manager, so the lifespan (which loads fastText) never runs
-    yield TestClient(app)
-    app.dependency_overrides.clear()
+    # Server errors become 500 responses, as a real client would see them
+    yield TestClient(app, raise_server_exceptions=False)
 
 
 def insert_vocabulary(db_session: Session, words: dict[int, str]) -> None:
@@ -109,7 +95,11 @@ def seeded_song(db_session: Session) -> int:
             """
         )
     )
-    insert_vocabulary(db_session, {1: "hello", 2: "brave", 3: "new", 4: "world"})
+    # `hi` and `bold` are only guesses: common words, not lyrics
+    insert_vocabulary(
+        db_session,
+        {1: "hello", 2: "brave", 3: "new", 4: "world", 5: "hi", 6: "bold"},
+    )
     db_session.execute(
         text(
             """
@@ -180,7 +170,8 @@ def seeded_contraction_song(db_session: Session) -> int:
         ),
         {"title": "Can't", "lyrics": "can't 'em"},
     )
-    insert_vocabulary(db_session, {20: "can", 21: "'t", 22: "em"})
+    # Seeding adds the bare `t` for the `'t` piece
+    insert_vocabulary(db_session, {20: "can", 21: "'t", 22: "em", 23: "t"})
     db_session.execute(
         text(
             """
