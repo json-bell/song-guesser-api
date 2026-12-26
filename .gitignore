@@ -21,3 +21,6 @@ app/data/parsed-songs/
 
 # Raw ChatGPT planning output - useful parts extracted into docs/
 docs/archive/
+
+# One-off analysis output (scripts/analysis/)
+/reports/
