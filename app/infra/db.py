@@ -6,6 +6,8 @@ from app.infra.settings import settings
 
 engine = create_engine(
     settings.database_url,
+    # Neon drops idle connections when it sleeps: replace dead ones instead of failing
+    pool_pre_ping=True,
 )
 
 

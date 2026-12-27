@@ -7,6 +7,7 @@ from app.features.songs.router import router as songs_router
 
 
 from app.infra.exceptions.handlers import register_exception_handlers
+from app.infra.settings import settings
 
 
 def create_application() -> FastAPI:
@@ -17,8 +18,7 @@ def create_application() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:3000"],
-        allow_credentials=True,
+        allow_origins=settings.cors_origins,
         allow_methods=["*"],
         allow_headers=["*"],
     )

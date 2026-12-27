@@ -54,10 +54,10 @@ sudo apt-get install postgresql-16-pgvector
 # Set up python env
 source .venv/bin/activate
 
-# Install requirements
-pip install -r requirements.txt
+# Install requirements (production installs only requirements.txt)
+pip install -r requirements-dev.txt
 
-# create local .env, and .env.test for tests (database name must end in _test)
+# create local .env (all options: .env.example), and .env.test for tests (database name must end in _test)
 echo "DATABASE_URL=<your_database_url>"> .env
 echo "DATABASE_URL=<your_test_database_url>"> .env.test
 ENV=test make init-db

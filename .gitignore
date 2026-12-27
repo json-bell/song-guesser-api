@@ -4,6 +4,7 @@ venv/
 
 # environment vars
 .env*
+!.env.example
 
 # cache
 __pycache__/
