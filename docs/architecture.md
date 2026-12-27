@@ -104,8 +104,8 @@ and ~500k.
 
 **Production is seeded by copying, not by seeding remotely:** seed locally (where the model
 is), `make dump-db` (a compressed `pg_dump`), then `make restore-db TARGET_URL=…`, which loads
-it with `COPY` in one transaction. The target needs Postgres 16+ with pgvector available; the
-dump creates the extension. The dump contains the lyrics: keep it out of anywhere public.
+it with `COPY` in one transaction. The target needs Postgres 18 with pgvector available; `restore-db`
+creates the extension separately, since on Neon we may not own it. The dump contains the lyrics: keep it out of anywhere public.
 
 ## Guess flow (`app/features/game/service.py`)
 

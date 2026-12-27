@@ -47,7 +47,8 @@ Requirements:
 
 ```bash
 sudo apt-get update
-sudo apt-get install postgresql-16-pgvector
+sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh  # adds PostgreSQL's package source
+sudo apt-get install postgresql-18 postgresql-18-pgvector
 ```
 
 ```bash
