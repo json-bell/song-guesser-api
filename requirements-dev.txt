@@ -1,0 +1,21 @@
+# Everything for local work: the API, seeding, tests and code quality.
+-r requirements.txt
+
+# Seeding scripts
+fasttext
+numpy
+requests
+
+# Tests
+httpx
+pytest
+
+# Code quality
+flake8
+mypy
+pre_commit
+ruff
+types-requests
+
+# Migrations (not set up yet)
+alembic

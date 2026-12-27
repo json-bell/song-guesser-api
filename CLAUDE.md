@@ -28,6 +28,7 @@ below is wrong or missing, fix this section rather than trying variations. Make 
 
 | Task               | Command                                                        |
 | ------------------ | -------------------------------------------------------------- |
+| Install            | `make install` (`requirements-dev.txt`)                        |
 | Format             | `make format` (ruff format, whole repo)                        |
 | Lint + typecheck   | `make lint` (flake8 then mypy over `app tests`)                |
 | Test — all         | `make test` (DB tests use `swiftle_test` via `.env.test`)      |
@@ -50,6 +51,11 @@ allows 120 (`setup.cfg`).
 
 ## Gotchas
 
+- **Dependencies:** `requirements.txt` is what the running API needs (all production installs);
+  `requirements-dev.txt` adds seeding, tests and linting. Both list direct dependencies only;
+  `constraints.txt` pins every version. To add one: list it in the right file, `make install`,
+  `make freeze`. Nothing `app/main.py` imports may need a dev-only package.
+- **Settings:** env vars, listed in `.env.example`. `CORS_ORIGINS` is optional.
 - **`ENV=test` selects `.env.test`** (`app/infra/settings.py`); `tests/conftest.py` sets it, and
   DB fixtures refuse to run unless the database name ends in `_test`. An exported
   `DATABASE_URL` still overrides both env files.

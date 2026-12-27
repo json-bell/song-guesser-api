@@ -13,8 +13,8 @@ venv: ## Create virtual environment
 	python3 -m venv .venv
 	$(PYTHON) -m pip install --upgrade pip wheel
 
-install: ## Install dependencies
-	$(VENV_BIN)/pip install -r requirements.txt
+install: ## Install everything for local work (production uses requirements.txt)
+	$(VENV_BIN)/pip install -r requirements-dev.txt
 
 install-precommit: ## Install pre-commit hooks
 	$(VENV_BIN)/pre-commit install
@@ -96,5 +96,5 @@ check: ## Run pre-commit checks
 # Utilities
 # ------------------------
 
-freeze: ## Freeze requirements
-	$(VENV_BIN)/pip freeze > requirements.txt
+freeze: ## Pin the installed versions
+	$(VENV_BIN)/pip freeze > constraints.txt
