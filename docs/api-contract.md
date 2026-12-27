@@ -118,6 +118,9 @@ game starts and sends the same values with every guess.
 
 ## Health
 
-`GET /health/` → `{"msg": "success"}` · `GET /health/db` → `{"database": 1}` ·
-`GET /health/vocabulary` → `{"words": 200k+, "embedded": …}`: the two should match after
-seeding; a gap means `make embed-words` didn't finish.
+`GET /health/` → `{"msg": "success"}` · `GET /health/db` → `{"database": 1}`
+
+`GET /health/vocabulary` → `{"words": 200070, "embedded": 200070, "missing": []}`. `missing`
+lists words without a vector, at most 50 (the counts show the full gap). It's empty when
+healthy; otherwise `make embed-words` didn't finish. The status is `200` either way, so a
+post-deploy check must look at `missing`.
