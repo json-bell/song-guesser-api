@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.infra.dependencies import get_db
 
+from . import schemas, service
 
 router = APIRouter(
     prefix="/health",
@@ -24,21 +25,8 @@ def db_health(db: Session = Depends(get_db)):
     return {"database": result.scalar()}
 
 
-@router.get("/vocabulary")
+@router.get("/vocabulary", response_model=schemas.VocabularyHealthResponse)
 def vocabulary_health(db: Session = Depends(get_db)):
-    """How many words the vocabulary holds, and how many have a vector. They should match
-    after seeding; a gap means `make embed-words` didn't finish."""
-    counts = (
-        db.execute(
-            text(
-                """
-                SELECT
-                    (SELECT count(*) FROM vocabulary_words) AS words,
-                    (SELECT count(*) FROM word_embeddings) AS embedded
-                """
-            )
-        )
-        .mappings()
-        .one()
-    )
-    return {"words": counts["words"], "embedded": counts["embedded"]}
+    """How many words the vocabulary holds, how many have a vector, and the first words
+    without one. `missing` is empty when healthy; otherwise run `make embed-words`."""
+    return service.check_vocabulary(db)
