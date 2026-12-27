@@ -53,6 +53,7 @@ reset-db:
 # @ so make doesn't echo the password.
 APP_DATABASE_URL = $(shell ENV=$(ENV) $(PYTHON) -c "from app.infra.settings import settings; print(settings.database_url)")
 DUMP_FILE := dumps/swiftle.dump
+RESTORE_LIST := dumps/restore.list
 
 dump-db: ## Dump the seeded local database to dumps/swiftle.dump (for Neon or recovery)
 	@mkdir -p dumps
@@ -64,7 +65,11 @@ restore-db: ## Replace TARGET_URL's tables with dumps/swiftle.dump (e.g. Neon)
 	@test -n "$(TARGET_URL)" || (echo "Usage: make restore-db TARGET_URL=postgresql://..." && exit 1)
 	@test "$(TARGET_URL)" != "$(APP_DATABASE_URL)" || (echo "Refusing: TARGET_URL is this app's own database" && exit 1)
 	@echo "Restoring $(DUMP_FILE)..."
-	@pg_restore --no-owner --no-acl --clean --if-exists --single-transaction --exit-on-error \
+	@# On a host like Neon an admin role can own the vector extension, so the dump can't
+	@# replace it: make sure it exists, then restore everything else.
+	@psql -q "$(TARGET_URL)" -c "CREATE EXTENSION IF NOT EXISTS vector"
+	@pg_restore --list $(DUMP_FILE) | grep -v EXTENSION > $(RESTORE_LIST)
+	@pg_restore --use-list=$(RESTORE_LIST) --no-owner --no-acl --clean --if-exists --single-transaction --exit-on-error \
 		--dbname="$(TARGET_URL)" $(DUMP_FILE)
 	@echo "Done."
 

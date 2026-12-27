@@ -58,6 +58,7 @@ allows 120 (`setup.cfg`).
   `requirements-dev.txt` adds seeding, tests and linting. Both list direct dependencies only;
   `constraints.txt` pins every version. To add one: list it in the right file, `make install`,
   `make freeze`. Nothing `app/main.py` imports may need a dev-only package.
+- **Python version:** `.python-version`, read by CI and Render.
 - **Settings:** env vars, listed in `.env.example`. `CORS_ORIGINS` is optional.
 - **`ENV=test` selects `.env.test`** (`app/infra/settings.py`); `tests/conftest.py` sets it, and
   DB fixtures refuse to run unless the database name ends in `_test`. An exported
@@ -67,7 +68,7 @@ allows 120 (`setup.cfg`).
   pass a fake model to the seeding functions.
 - **RAM: only one copy of the model fits** (15GB machine). The API no longer loads it, so
   seeding can run alongside `make start`.
-- **Requires Postgres 16 + pgvector** (`postgresql-16-pgvector`); `DATABASE_URL` in `.env`
+- **Requires Postgres 18 + pgvector** (`postgresql-18-pgvector`), as in CI and production; `DATABASE_URL` in `.env`
   (dev) and `.env.test` (tests).
 - **Schema changes** (no migrations yet): edit `sql/001_create_schema.sql`, then rebuild the
   test DB yourself, which is safe because it's test-only:
