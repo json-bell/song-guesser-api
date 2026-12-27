@@ -173,9 +173,10 @@ class TestGuess:
 
 class TestDifficulty:
     def test_lower_reveal_threshold_reveals_near_guess(self, client, seeded_song):
+        # "hi" is 0.8 from "hello". 0.79, not 0.8: some CPUs round the score to 0.79999996
         response = client.get(
             f"/game/guess/{seeded_song}",
-            params={"guess": "hi", "reveal_threshold": 0.8},
+            params={"guess": "hi", "reveal_threshold": 0.79},
         )
 
         data = response.json()
