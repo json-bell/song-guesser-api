@@ -46,6 +46,9 @@ The user runs the dev server in their own terminal; assume it's up on :8000 (it 
 save) and ask if it looks down. `--reload` also picks up branch switches, so the running server
 runs whatever branch is checked out. Read-only `curl` checks against it are fine.
 
+CI (`.github/workflows/ci.yml`) runs the format check, lint and tests on every push, plus an
+install of `requirements.txt` alone.
+
 No standalone `typecheck` target exists. Ruff formats to 88 columns (`ruff.toml`); flake8
 allows 120 (`setup.cfg`).
 
