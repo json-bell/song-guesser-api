@@ -38,6 +38,9 @@ vocabulary_words (id, normalised UNIQUE)
                       embedded_form)   -- at most one per word; the fastText spelling used
 ```
 
+The schema enforces that every word token links to a vocabulary word
+(`word_has_vocabulary_check`); only formatting tokens have a null link.
+
 ## Tokenising (`app/language/words.py`, `tokens.py`)
 
 - At import, `clean_text()` first fixes known source-text quirks (below).

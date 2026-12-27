@@ -58,6 +58,12 @@ CREATE TABLE song_tokens (
         section IN ('title', 'lyrics')
     ),
 
+    -- Only formatting has no word to link to: an unlinked word could never be revealed
+    CONSTRAINT word_has_vocabulary_check
+    CHECK (
+        token_type = 'formatting' OR vocabulary_word_id IS NOT NULL
+    ),
+
     CONSTRAINT unique_song_token
     UNIQUE(song_id, section, token_index)
 );
