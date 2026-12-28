@@ -52,6 +52,18 @@ install of `requirements.txt` alone.
 No standalone `typecheck` target exists. Ruff formats to 88 columns (`ruff.toml`); flake8
 allows 120 (`setup.cfg`).
 
+## Production
+
+- **API on Render** (free, Frankfurt): <https://song-guesser-api-3c2b.onrender.com>. It deploys
+  `main` once CI passes. Settings live in Render's dashboard.
+- **Data on Neon** (free, Frankfurt). The API only reads it. To update it: change the local
+  database, `make dump-db`, `source .env.prod`, `make restore-db TARGET_URL="$NEON_URL"`
+  (~5 minutes; user-run). Never edit tables in Neon by hand: a restore overwrites them.
+- **`.env.prod` holds `NEON_URL`** and is gitignored. Never put that string in `.env` or
+  `.env.test`, or export it as `DATABASE_URL`: the API, `dump-db` or the tests would use production.
+- **Render's health check must stay `/health/`.** `/health/db` would keep Neon awake and use up
+  its free hours.
+
 ## Gotchas
 
 - **Dependencies:** `requirements.txt` is what the running API needs (all production installs);
