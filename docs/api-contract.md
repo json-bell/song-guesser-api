@@ -4,7 +4,9 @@ Single source of truth for the HTTP interface between this API and `song-guesser
 Update this in the same change as any router/schema change. Source: `app/features/*/router.py`
 and `app/features/game/schemas.py`.
 
-Base URL: local dev `http://localhost:8000` (frontend reads it from `NEXT_PUBLIC_API_URL`).
+Base URL (frontend reads it from `NEXT_PUBLIC_API_URL`): local dev `http://localhost:8000`,
+production `https://song-guesser-api-3c2b.onrender.com`. Production sleeps after 15 idle minutes,
+so the first request after that can take about a minute.
 CORS allows the exact origins in the API's `CORS_ORIGINS` env var (comma-separated; default
 `http://localhost:3000`), without credentials: the API uses no cookies.
 Interactive docs: `/docs` (FastAPI Swagger).
