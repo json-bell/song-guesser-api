@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -5,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.language.vocabulary import common_keys
 from scripts.embed_words import embed_missing_words
 from scripts.import_song import import_song
+from scripts.seed_songs import check_files, load_song_files, parse_song_ids
 from scripts.vocabulary_store import insert_words
 from tests.helpers.embeddings import vector_300
 
@@ -62,17 +65,47 @@ class TestSeedWords:
         assert len(words(db_session)) == 2_500
 
 
+class TestSongIds:
+    def test_real_list_covers_every_song_file(self):
+        assert load_song_files()[1] == Path("data/songs/99.json")
+
+    def test_repeated_id_is_an_error(self):
+        with pytest.raises(ValueError, match="Song ID 1 is listed twice"):
+            parse_song_ids('{"1": "a.json", "1": "b.json"}')
+
+    def test_repeated_file_is_an_error(self):
+        with pytest.raises(ValueError, match="a.json is listed twice"):
+            parse_song_ids('{"1": "a.json", "2": "a.json"}')
+
+    def test_unlisted_file_is_an_error_naming_the_next_id(self, tmp_path):
+        listed = tmp_path / "a.json"
+        listed.touch()
+
+        with pytest.raises(ValueError, match="b.json.*from 6 up"):
+            check_files({5: listed}, available={listed, tmp_path / "b.json"})
+
+    def test_listed_file_that_does_not_exist_is_an_error(self, tmp_path):
+        with pytest.raises(ValueError, match="not found.*a.json"):
+            check_files({1: tmp_path / "a.json"}, available=set())
+
+
 class TestImportSong:
+    def test_uses_the_id_it_is_given(self, db_session):
+        import_song(7, "Can't", "The rosé can't", external_song_id=1)
+
+        ids = db_session.execute(text("SELECT id, external_song_id FROM songs")).all()
+        assert [tuple(row) for row in ids] == [(7, 1)]
+
     def test_adds_missing_words_and_bare_endings(self, db_session):
         insert_words(db_session, ["the"])
         db_session.commit()
 
-        import_song("Can't", "The rosé can't", external_song_id="1")
+        import_song(7, "Can't", "The rosé can't", external_song_id=1)
 
         assert words(db_session) == {"the", "rose", "can", "'t", "t"}
 
     def test_links_every_word_token(self, db_session):
-        import_song("Can't", "The rosé can't", external_song_id="1")
+        import_song(7, "Can't", "The rosé can't", external_song_id=1)
 
         unlinked = db_session.execute(
             text(
@@ -85,7 +118,7 @@ class TestImportSong:
         assert unlinked == 0
 
     def test_stores_tokens_in_order(self, db_session):
-        import_song("Can't", "The rosé, can't", external_song_id="1")
+        import_song(7, "Can't", "The rosé, can't", external_song_id=1)
 
         rows = db_session.execute(
             text(
@@ -107,7 +140,7 @@ class TestImportSong:
         ]
 
     def test_adds_no_embeddings(self, db_session):
-        import_song("Can't", "The rosé can't", external_song_id="1")
+        import_song(7, "Can't", "The rosé can't", external_song_id=1)
 
         assert embedded_forms(db_session) == {}
 
