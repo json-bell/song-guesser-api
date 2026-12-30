@@ -60,8 +60,9 @@ of word tokens — only their length.
   punctuation: `it 'cause` → word, formatting `" '"`, word.
 - **Accents:** a lyric word keeps its accents for display (`rosé`, length 4) but is matched
   without them, so the guess `rose` reveals it.
-- `song_id` is `songs.id`, the DB key assigned at seed time in file-read order. It is **not**
-  the `data/songs/<id>.json` / `external_song_id` number, and can change on a reseed.
+- `song_id` is `songs.id`, our own permanent number for the song, from `data/song_ids.json`. It
+  never changes, even on a reseed. It is **not** the `data/songs/<id>.json` /
+  `external_song_id` number.
 - `title_tokens` follow exactly the same rules as `tokens`. Titles are tokenised as stored,
   version suffixes such as `(Taylor’s version)` included.
 - `404` `song_not_found` if the song doesn't exist.
