@@ -116,22 +116,31 @@ songs: `data/song_ids.json`, then the live database, then a rule with a future d
 
 ## Guess flow (`app/features/game/service.py`)
 
-Validate and normalise the guess, then three small queries; no vector ever leaves Postgres:
+One guess, or up to 500 at once (`score_guesses`, for loading a saved game), share the same code
+(`score_keys`). Validate and normalise, then three queries however many guesses there are; no
+vector ever leaves Postgres:
 
-1. **Check** (`find_guess_word`): one row, always: the word's id, whether it's a word, whether
-   it has a vector (not the vector). Not a word → `UnknownWordError` (`422 unknown_word`); no
+1. **Check** (`find_guess_words`): the id of each guess that's a word, and whether it has a
+   vector (not the vector). Not a word → `UnknownWordError` (`422 unknown_word`); no
    vector → `MissingEmbeddingError` (`500 missing_embedding`). Before it, the song must exist
-   (`404 song_not_found`).
+   (`404 song_not_found`). Among several guesses, these errors go in that guess's result.
 2. **Vector query** (`find_close_tokens`): pgvector scores the song's word tokens
-   (`1 - (embedding <=> guess)`, the guess's vector fetched inside the query) and returns only
+   against every guess (`1 - (embedding <=> guess)`, the guesses' vectors joined inside the query) and returns only
    those at or above their section's lower threshold (the smaller of hint and reveal).
-3. **Word query** (`find_matching_tokens`): the song's tokens whose key is the guess or
+3. **Word query** (`find_matching_tokens`): the song's tokens whose key is a guess or
    `'` + guess.
 
-Python merges by token ID: a word match or similarity ≥ the reveal threshold is a reveal;
+Python merges by guess and token ID: a word match or similarity ≥ the reveal threshold is a reveal;
 otherwise similarity ≥ the hint threshold is a hint. Both lists are ordered by token ID.
 A guess moves a few hundred bytes instead of ~0.5MB of vectors (ticket 014). No vector index:
-each query only scans one song's ~400 tokens.
+each query only scans one song's ~400 tokens. 500 guesses on the longest song take about 0.4s.
+
+## Database connections (`app/infra/dependencies.py`)
+
+At most 10 requests use the database at a time; the rest wait at `database_slot`, holding nothing.
+Keep that number below the connection pool's 15. Without it, about 55 requests at once
+deadlocked: 40 held every worker thread while waiting for a connection, and the 15 with
+connections needed a thread to finish (ticket 038).
 
 ## Open questions / future ideas
 

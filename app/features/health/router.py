@@ -18,7 +18,7 @@ def api_health():
 
 
 @router.get("/db")
-def db_health(db: Session = Depends(get_db)):
+def db_health(db: Session = Depends(get_db, scope="function")):
 
     result = db.execute(text("SELECT 1"))
 
@@ -26,7 +26,7 @@ def db_health(db: Session = Depends(get_db)):
 
 
 @router.get("/vocabulary", response_model=schemas.VocabularyHealthResponse)
-def vocabulary_health(db: Session = Depends(get_db)):
+def vocabulary_health(db: Session = Depends(get_db, scope="function")):
     """How many words the vocabulary holds, how many have a vector, and the first words
     without one. `missing` is empty when healthy; otherwise run `make embed-words`."""
     return service.check_vocabulary(db)

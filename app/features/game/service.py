@@ -1,8 +1,13 @@
+from typing import NamedTuple
+
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from .schemas import (
+    FailedGuess,
     GameStartResponse,
+    GuessError,
+    GuessesResponse,
     LayoutToken,
     GuessResponse,
     SimilarityMatch,
@@ -13,6 +18,7 @@ from .schemas import (
 from app.language.words import clean_guess, is_valid_guess_piece, normalise
 
 from app.infra.exceptions.errors import (
+    DomainError,
     InvalidGuessError,
     MissingEmbeddingError,
     SongNotFoundError,
@@ -92,106 +98,167 @@ def calculate_word_similarity(
     guess: str,
     thresholds: dict[str, Thresholds],
 ) -> GuessResponse:
-    """Score a guess against a song's words. Three small queries, each with one job; the
-    similarity is computed in Postgres, so no vector ever comes back to Python."""
+    """Score one guess against a song's words."""
+    key = to_guess_key(guess)
+    ensure_song_exists(db, song_id)
+    result = score_keys(db, song_id, [key], thresholds)[key]
+    if isinstance(result, DomainError):
+        raise result
+    return result
 
+
+def score_guesses(
+    db: Session,
+    song_id: int,
+    guesses: list[str],
+    thresholds: dict[str, Thresholds],
+) -> GuessesResponse:
+    """Score several guesses, each as if it were sent alone. One that can't be scored gets
+    its own error and doesn't affect the rest."""
+    ensure_song_exists(db, song_id)
+
+    keys: dict[str, str] = {}
+    invalid: dict[str, DomainError] = {}
+    for guess in guesses:
+        try:
+            keys[guess] = to_guess_key(guess)
+        except InvalidGuessError as error:
+            invalid[guess] = error
+    scored = score_keys(db, song_id, list(set(keys.values())), thresholds)
+
+    results: list[GuessResponse | FailedGuess] = []
+    for guess in guesses:
+        # An invalid guess has no normalised form, so it's echoed as sent.
+        key = keys.get(guess, guess)
+        result = invalid.get(guess) or scored[key]
+        if isinstance(result, DomainError):
+            reason = GuessError(detail=str(result), code=result.code)
+            results.append(FailedGuess(guess=key, error=reason))
+        else:
+            results.append(result)
+    return GuessesResponse(results=results)
+
+
+def to_guess_key(guess: str) -> str:
     cleaned_guess = clean_guess(guess)
     if not is_valid_guess_piece(cleaned_guess):
         raise InvalidGuessError(guess)
-    normalised_guess = normalise(cleaned_guess)
+    return normalise(cleaned_guess)
 
-    ensure_song_exists(db, song_id)
-    guess_word_id = find_guess_word(db, normalised_guess)
 
-    close_tokens = find_close_tokens(db, song_id, guess_word_id, thresholds)
-    # A bare ending fills the gap after a shown apostrophe: `t` also reveals `'t`.
-    matching_tokens = find_matching_tokens(
-        db, song_id, [normalised_guess, "'" + normalised_guess]
-    )
+def score_keys(
+    db: Session,
+    song_id: int,
+    keys: list[str],
+    thresholds: dict[str, Thresholds],
+) -> dict[str, GuessResponse | DomainError]:
+    """Score normalised guesses, each giving a response or the reason it has none. Three
+    queries however many there are; the similarity is computed in Postgres, so no vector ever
+    comes back to Python."""
+    results: dict[str, GuessResponse | DomainError] = {}
+
+    words = find_guess_words(db, keys)
+    key_by_word_id: dict[int, str] = {}
+    for key in keys:
+        if key not in words:
+            results[key] = UnknownWordError(key)
+        elif not words[key].has_embedding:
+            results[key] = MissingEmbeddingError(key)
+        else:
+            key_by_word_id[words[key].id] = key
 
     # A word match always reveals; otherwise the section's thresholds decide.
-    reveals: dict[int, str] = dict(matching_tokens)
-    similarities: dict[int, float] = {}
-    for token_id, section, raw_text, similarity in close_tokens:
-        if token_id in reveals:
+    reveals: dict[str, dict[int, str]] = {key: {} for key in key_by_word_id.values()}
+    similarities: dict[str, dict[int, float]] = {key: {} for key in reveals}
+
+    # A bare ending fills the gap after a shown apostrophe: `t` also reveals `'t`.
+    lyric_keys = [lyric_key for key in reveals for lyric_key in (key, "'" + key)]
+    for lyric_key, token_id, raw_text in find_matching_tokens(db, song_id, lyric_keys):
+        for key in (lyric_key, lyric_key.removeprefix("'")):
+            if key in reveals:
+                reveals[key][token_id] = raw_text
+
+    for word_id, token_id, section, raw_text, similarity in find_close_tokens(
+        db, song_id, list(key_by_word_id), thresholds
+    ):
+        key = key_by_word_id[word_id]
+        if token_id in reveals[key]:
             continue
         if similarity >= thresholds[section].reveal:
-            reveals[token_id] = raw_text
+            reveals[key][token_id] = raw_text
         elif similarity >= thresholds[section].match:
-            similarities[token_id] = similarity
+            similarities[key][token_id] = similarity
 
-    return GuessResponse(
-        guess=normalised_guess,
-        similarities=[
-            SimilarityMatch(token_id=token_id, similarity=similarities[token_id])
-            for token_id in sorted(similarities)
-        ],
-        reveals=[
-            Reveal(token_id=token_id, content=reveals[token_id])
-            for token_id in sorted(reveals)
-        ],
-    )
-
-
-def find_guess_word(db: Session, normalised_guess: str) -> int:
-    """The guess's vocabulary word id. One query that always returns one row, saying
-    whether the guess is a word and whether it has a vector, without fetching the vector."""
-    row = (
-        db.execute(
-            text(
-                """
-                SELECT
-                    vocabulary_words.id,
-                    vocabulary_words.id IS NOT NULL AS is_word,
-                    word_embeddings.vocabulary_word_id IS NOT NULL AS has_embedding
-                FROM (SELECT CAST(:guess AS text) AS normalised) AS guess
-                LEFT JOIN vocabulary_words
-                    ON vocabulary_words.normalised = guess.normalised
-                LEFT JOIN word_embeddings
-                    ON word_embeddings.vocabulary_word_id = vocabulary_words.id
-                """
-            ),
-            {"guess": normalised_guess},
+    for key in reveals:
+        results[key] = GuessResponse(
+            guess=key,
+            similarities=[
+                SimilarityMatch(token_id=token_id, similarity=similarity)
+                for token_id, similarity in sorted(similarities[key].items())
+            ],
+            reveals=[
+                Reveal(token_id=token_id, content=content)
+                for token_id, content in sorted(reveals[key].items())
+            ],
         )
-        .mappings()
-        .one()
-    )
-    if not row["is_word"]:
-        raise UnknownWordError(normalised_guess)
-    if not row["has_embedding"]:
-        raise MissingEmbeddingError(normalised_guess)
-    return row["id"]
+    return results
+
+
+class GuessWord(NamedTuple):
+    id: int
+    has_embedding: bool
+
+
+def find_guess_words(db: Session, keys: list[str]) -> dict[str, GuessWord]:
+    """The guesses that are vocabulary words, saying whether each has a vector, without
+    fetching it."""
+    rows = db.execute(
+        text(
+            """
+            SELECT
+                vocabulary_words.id,
+                vocabulary_words.normalised,
+                word_embeddings.vocabulary_word_id IS NOT NULL AS has_embedding
+            FROM vocabulary_words
+            LEFT JOIN word_embeddings
+                ON word_embeddings.vocabulary_word_id = vocabulary_words.id
+            WHERE vocabulary_words.normalised = ANY(:keys)
+            """
+        ),
+        {"keys": keys},
+    ).mappings()
+    return {
+        row["normalised"]: GuessWord(row["id"], row["has_embedding"]) for row in rows
+    }
 
 
 def find_close_tokens(
     db: Session,
     song_id: int,
-    guess_word_id: int,
+    guess_word_ids: list[int],
     thresholds: dict[str, Thresholds],
-) -> list[tuple[int, str, str, float]]:
-    """The song's word tokens whose similarity to the guess reaches their section's lower
-    threshold, as (token id, section, displayed text, similarity). Only these rows leave
-    the database, never the vectors."""
+) -> list[tuple[int, int, str, str, float]]:
+    """Every pair of a guess and one of the song's word tokens whose similarity reaches the
+    token's section's lower threshold, as (guess word id, token id, section, displayed text,
+    similarity). Only these rows leave the database, never the vectors."""
     rows = db.execute(
         text(
             """
             SELECT
+                guesses.vocabulary_word_id AS guess_word_id,
                 song_tokens.id AS token_id,
                 song_tokens.section,
                 song_tokens.raw_text,
-                1 - (word_embeddings.embedding <=> guess.embedding) AS similarity
+                1 - (word_embeddings.embedding <=> guesses.embedding) AS similarity
             FROM song_tokens
             JOIN word_embeddings
                 ON word_embeddings.vocabulary_word_id = song_tokens.vocabulary_word_id
-            CROSS JOIN (
-                SELECT embedding
-                FROM word_embeddings
-                WHERE vocabulary_word_id = :guess_word_id
-            ) AS guess
+            JOIN word_embeddings AS guesses
+                ON guesses.vocabulary_word_id = ANY(:guess_word_ids)
             WHERE
                 song_tokens.song_id = :song_id
                 AND song_tokens.token_type = 'word'
-                AND 1 - (word_embeddings.embedding <=> guess.embedding) >= CASE
+                AND 1 - (word_embeddings.embedding <=> guesses.embedding) >= CASE
                     WHEN song_tokens.section = 'title' THEN :title_floor
                     ELSE :lyrics_floor
                 END
@@ -199,13 +266,19 @@ def find_close_tokens(
         ),
         {
             "song_id": song_id,
-            "guess_word_id": guess_word_id,
+            "guess_word_ids": guess_word_ids,
             "title_floor": lowest_threshold(thresholds["title"]),
             "lyrics_floor": lowest_threshold(thresholds["lyrics"]),
         },
     ).mappings()
     return [
-        (row["token_id"], row["section"], row["raw_text"], float(row["similarity"]))
+        (
+            row["guess_word_id"],
+            row["token_id"],
+            row["section"],
+            row["raw_text"],
+            float(row["similarity"]),
+        )
         for row in rows
     ]
 
@@ -217,12 +290,15 @@ def lowest_threshold(section_thresholds: Thresholds) -> float:
 
 def find_matching_tokens(
     db: Session, song_id: int, keys: list[str]
-) -> list[tuple[int, str]]:
-    """The song's word tokens whose word is one of these keys, as (token id, text)."""
+) -> list[tuple[str, int, str]]:
+    """The song's word tokens whose word is one of these keys, as (key, token id, text)."""
     rows = db.execute(
         text(
             """
-            SELECT song_tokens.id AS token_id, song_tokens.raw_text
+            SELECT
+                vocabulary_words.normalised,
+                song_tokens.id AS token_id,
+                song_tokens.raw_text
             FROM song_tokens
             JOIN vocabulary_words
                 ON vocabulary_words.id = song_tokens.vocabulary_word_id
@@ -233,4 +309,4 @@ def find_matching_tokens(
         ),
         {"song_id": song_id, "keys": keys},
     ).mappings()
-    return [(row["token_id"], row["raw_text"]) for row in rows]
+    return [(row["normalised"], row["token_id"], row["raw_text"]) for row in rows]

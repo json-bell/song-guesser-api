@@ -15,7 +15,7 @@ router = APIRouter(
 
 
 @router.get("/random", response_model=schemas.RandomSongResponse)
-def random_song(response: Response, db: Session = Depends(get_db)):
+def random_song(response: Response, db: Session = Depends(get_db, scope="function")):
     # Different on every call, so no browser or CDN may reuse an earlier answer.
     response.headers["Cache-Control"] = "no-store"
     return service.pick_random_song(db)

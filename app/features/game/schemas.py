@@ -1,9 +1,15 @@
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 TokenType = Literal["word", "formatting"]
+
+DEFAULT_MATCH_THRESHOLD = 0.60
+DEFAULT_REVEAL_THRESHOLD = 1.0
+
+# The longest song takes about 0.4s for this many.
+MAX_GUESSES = 500
 
 
 class LayoutToken(BaseModel):
@@ -70,3 +76,34 @@ class GuessResponse(BaseModel):
 
     similarities: list[SimilarityMatch]
     reveals: list[Reveal]
+
+
+class GuessesRequest(BaseModel):
+    guesses: list[str] = Field(min_length=1, max_length=MAX_GUESSES)
+
+    threshold: float = Field(DEFAULT_MATCH_THRESHOLD, ge=0, le=1)
+    reveal_threshold: float = Field(DEFAULT_REVEAL_THRESHOLD, ge=0, le=1)
+    title_threshold: float = Field(DEFAULT_MATCH_THRESHOLD, ge=0, le=1)
+    title_reveal_threshold: float = Field(DEFAULT_REVEAL_THRESHOLD, ge=0, le=1)
+
+
+class GuessError(BaseModel):
+    detail: str
+    code: str
+
+
+class FailedGuess(BaseModel):
+    """
+    A guess that couldn't be scored, among others that could.
+    """
+
+    guess: str
+    error: GuessError
+
+
+class GuessesResponse(BaseModel):
+    """
+    One result per guess, in the order sent.
+    """
+
+    results: list[GuessResponse | FailedGuess]

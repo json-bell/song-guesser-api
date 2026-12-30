@@ -18,7 +18,7 @@ human-readable message and may change.
 
 | Status | `code` | When |
 | ------ | ------ | ---- |
-| 404 | `song_not_found` | `/game/start/{id}` or `/game/guess/{id}` on a song that doesn't exist |
+| 404 | `song_not_found` | `/game/start/{id}`, `/game/guess/{id}` or `/game/guesses/{id}` on a song that doesn't exist |
 | 404 | `no_songs` | `/songs/random` on an unseeded database |
 | 422 | `invalid_guess` | The guess isn't one valid piece (see the guess rules below) |
 | 422 | `unknown_word` | A valid guess that isn't in the vocabulary: `"xyzzy" isn't a word we know.` |
@@ -108,6 +108,47 @@ game starts and sends the same values with every guess.
   `404 song_not_found`; a guess not in the vocabulary (the 200k most common words plus every
   lyric word) → `422 unknown_word`; a vocabulary word with no stored vector →
   `500 missing_embedding`.
+
+## `POST /game/guesses/{song_id}`
+
+Scores 1–500 guesses in one request, for loading a saved game. It changes nothing. The thresholds are
+the single guess's, with the same defaults.
+
+```json
+{
+  "guesses": ["need", "xqzzy"],
+  "threshold": 0.6,
+  "reveal_threshold": 1,
+  "title_threshold": 0.6,
+  "title_reveal_threshold": 1
+}
+```
+
+`200`, with one result per guess, in the order sent:
+
+```json
+{
+  "results": [
+    {
+      "guess": "need",
+      "similarities": [{ "token_id": 104, "similarity": 0.83 }],
+      "reveals": [{ "token_id": 110, "content": "want" }]
+    },
+    {
+      "guess": "xqzzy",
+      "error": { "code": "unknown_word", "detail": "\"xqzzy\" isn't a word we know." }
+    }
+  ]
+}
+```
+
+- A result is exactly what `GET /game/guess` returns for that guess. Nothing is deduplicated between
+  guesses: two that reveal the same token both list it.
+- A guess that can't be scored has an `error` instead (`invalid_guess`, `unknown_word` or
+  `missing_embedding`) and doesn't affect the rest. Its `guess` is normalised, except an invalid one,
+  which comes back as sent.
+- Errors for the whole request: `404 song_not_found`, and FastAPI's own `422` for no guesses, more than
+  500, or a threshold outside `0`–`1`.
 
 ## `GET /songs/random`
 

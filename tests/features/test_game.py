@@ -1,9 +1,13 @@
+import asyncio
+
+import httpx
 import pytest
 from sqlalchemy import event, text
 
 from app.features.game.schemas import Thresholds
 from app.features.game.service import find_close_tokens
 from app.infra.db import engine
+from app.main import app
 
 
 def word(token_id: int, length: int) -> dict:
@@ -313,6 +317,99 @@ class TestGuessAccents:
         ]
 
 
+class TestSeveralGuesses:
+    def test_each_result_matches_the_single_endpoint(self, client, seeded_song):
+        guesses = ["bold", "hello", "hi", "world", " Brave "]
+        thresholds = {"threshold": 0.65, "title_reveal_threshold": 0.69}
+
+        response = client.post(
+            f"/game/guesses/{seeded_song}", json={"guesses": guesses, **thresholds}
+        )
+
+        assert response.status_code == 200
+        assert response.json()["results"] == [
+            client.get(
+                f"/game/guess/{seeded_song}", params={"guess": guess, **thresholds}
+            ).json()
+            for guess in guesses
+        ]
+
+    def test_apostrophes_match_the_single_endpoint(
+        self, client, seeded_contraction_song
+    ):
+        # `t` and `'t` both reveal the same token, and each result says so
+        guesses = ["t", "'t", "em", "'em", "can"]
+
+        response = client.post(
+            f"/game/guesses/{seeded_contraction_song}", json={"guesses": guesses}
+        )
+
+        assert response.json()["results"] == [
+            client.get(
+                f"/game/guess/{seeded_contraction_song}", params={"guess": guess}
+            ).json()
+            for guess in guesses
+        ]
+
+    def test_a_guess_that_fails_doesnt_affect_the_rest(
+        self, client, seeded_song, db_session
+    ):
+        db_session.execute(
+            text("INSERT INTO vocabulary_words (id, normalised) VALUES (99, 'ghost')")
+        )
+        db_session.commit()
+
+        response = client.post(
+            f"/game/guesses/{seeded_song}",
+            json={"guesses": ["zebra", "hello", "can't", "ghost"]},
+        )
+
+        assert response.status_code == 200
+        zebra, hello, cant, ghost = response.json()["results"]
+        assert zebra == {
+            "guess": "zebra",
+            "error": {
+                "detail": '"zebra" isn\'t a word we know.',
+                "code": "unknown_word",
+            },
+        }
+        assert hello["reveals"] == [{"token_id": 1, "content": "hello"}]
+        assert (cant["guess"], cant["error"]["code"]) == ("can't", "invalid_guess")
+        assert ghost["error"]["code"] == "missing_embedding"
+
+    def test_missing_song_is_404(self, client, seeded_song):
+        response = client.post("/game/guesses/999", json={"guesses": ["hello"]})
+
+        assert response.status_code == 404
+        assert response.json()["code"] == "song_not_found"
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            {"guesses": []},
+            {"guesses": ["hello"] * 501},
+            {"guesses": ["hello"], "threshold": 1.5},
+        ],
+    )
+    def test_a_bad_request_is_rejected(self, client, seeded_song, body):
+        response = client.post(f"/game/guesses/{seeded_song}", json=body)
+
+        assert response.status_code == 422
+
+
+def test_many_requests_at_once_all_finish(seeded_song):
+    """They used to deadlock over threads and database connections (ticket 038)."""
+
+    async def send_100() -> list[int]:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+            url = f"/game/guess/{seeded_song}?guess=hello"
+            responses = await asyncio.gather(*(c.get(url) for _ in range(100)))
+        return [response.status_code for response in responses]
+
+    assert asyncio.run(send_100()) == [200] * 100
+
+
 class TestSimilarityInSql:
     def test_only_close_tokens_leave_the_database(self, db_session, seeded_song):
         thresholds = {
@@ -321,9 +418,9 @@ class TestSimilarityInSql:
         }
 
         # `hi` is 0.8 from `hello` (lyric token 1) and unrelated to every other word
-        close = find_close_tokens(db_session, seeded_song, 5, thresholds)
+        close = find_close_tokens(db_session, seeded_song, [5], thresholds)
 
-        assert [(token_id, raw_text) for token_id, _, raw_text, _ in close] == [
+        assert [(token_id, raw_text) for _, token_id, _, raw_text, _ in close] == [
             (1, "hello")
         ]
 
@@ -334,9 +431,9 @@ class TestSimilarityInSql:
             "title": Thresholds(match=1, reveal=0.75),
         }
 
-        close = find_close_tokens(db_session, seeded_song, 5, thresholds)
+        close = find_close_tokens(db_session, seeded_song, [5], thresholds)
 
-        assert [token_id for token_id, *_ in close] == [1]
+        assert [token_id for _, token_id, *_ in close] == [1]
 
     def test_no_vector_is_returned_to_python(self, client, seeded_song):
         columns: list[str] = []
