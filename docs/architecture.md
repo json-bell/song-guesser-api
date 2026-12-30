@@ -107,6 +107,13 @@ is), `make dump-db` (a compressed `pg_dump`), then `make restore-db TARGET_URL=â
 it with `COPY` in one transaction. The target needs Postgres 18 with pgvector available; `restore-db`
 creates the extension separately, since on Neon we may not own it. The dump contains the lyrics: keep it out of anywhere public.
 
+## Daily song (`app/features/songs/daily.py`)
+
+Worked out from the date, with nothing stored. `DAILY_RULES` lists which songs are in the daily and
+from when. Each rule plays all its songs in a shuffled order, then reshuffles, and a new rule is a
+new shuffle. A rule that has started is never edited, so past days keep their songs. To add
+songs: `data/song_ids.json`, then the live database, then a rule with a future date.
+
 ## Guess flow (`app/features/game/service.py`)
 
 Validate and normalise the guess, then three small queries; no vector ever leaves Postgres:
