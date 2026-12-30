@@ -8,9 +8,10 @@ from app.language.words import clean_text
 from scripts.vocabulary_store import insert_words, word_ids
 
 
-def import_song(title: str, lyrics: str, external_song_id: str) -> None:
+def import_song(song_id: int, title: str, lyrics: str, external_song_id: int) -> None:
     """Store a song and its tokens, adding any words it needs to the vocabulary.
 
+    `song_id` is the song's permanent ID, from data/song_ids.json.
     Needs no model: new words get their vectors from `make embed-words`.
     """
     title = clean_text(title)
@@ -22,28 +23,30 @@ def import_song(title: str, lyrics: str, external_song_id: str) -> None:
     keys = keys_for_tokens(token for tokens in sections.values() for token in tokens)
 
     with SessionLocal() as session:
-        song_id = session.execute(
+        session.execute(
             text(
                 """
                 INSERT INTO songs (
+                    id,
                     title,
                     raw_lyrics,
                     external_song_id
                 )
                 VALUES (
+                    :song_id,
                     :title,
                     :lyrics,
                     :external_song_id
-                )
-                ON CONFLICT (external_song_id)
-                DO UPDATE SET
-                    title = EXCLUDED.title,
-                    raw_lyrics = EXCLUDED.raw_lyrics
-                RETURNING id;
+                );
                 """
             ),
-            {"title": title, "lyrics": lyrics, "external_song_id": external_song_id},
-        ).scalar_one()
+            {
+                "song_id": song_id,
+                "title": title,
+                "lyrics": lyrics,
+                "external_song_id": external_song_id,
+            },
+        )
 
         insert_words(session, keys)
         ids = word_ids(session, keys)

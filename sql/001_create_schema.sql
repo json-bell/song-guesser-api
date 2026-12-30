@@ -1,7 +1,8 @@
 CREATE EXTENSION IF NOT EXISTS vector;
 
+-- id is ours, from data/song_ids.json: links and saved games rely on it never changing.
 CREATE TABLE songs (
-    id BIGSERIAL PRIMARY KEY,
+    id BIGINT PRIMARY KEY,
     title TEXT NOT NULL,
     raw_lyrics TEXT NOT NULL,
     external_song_id INTEGER UNIQUE NOT NULL,

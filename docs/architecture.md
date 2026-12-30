@@ -81,8 +81,8 @@ as received. Add new ones here and in `APOSTROPHE_VARIANTS` (or a new list) as t
    only **usable keys** (`'?[a-z0-9]+`, the only ones a guess or lyric can produce; shared with
    guess validation), and inserts the first `VOCABULARY_SIZE` (200k) distinct ones (about
    model word #313k). Rules: `app/language/vocabulary.py`.
-4. `seed_songs` → `import_song` per file (`make seed-songs`, **no model**): upsert the song on
-   `external_song_id`, tokenise the title and the lyrics the same way, insert any missing words
+4. `seed_songs` → `import_song` per listed file (`make seed-songs`, **no model**): insert the song
+   with its permanent ID from `data/song_ids.json`, tokenise the title and the lyrics the same way, insert any missing words
    (each word token's key, plus the bare `x` for each piece `'x` so a guess `t` is known), and
    insert `song_tokens` with their `section`. One transaction per song.
 5. `embed_words` (`make embed-words`, loads the model) — embeds every word without a vector,
