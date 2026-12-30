@@ -2,6 +2,7 @@ import logging
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .errors import DomainError
 
@@ -19,11 +20,35 @@ def register_exception_handlers(app: FastAPI) -> None:
             content={"detail": str(exc), "code": exc.code},
         )
 
-    @app.exception_handler(Exception)
-    async def unexpected_error_handler(request: Request, exc: Exception):
-        # A bug, not a reported error: log it, and don't leak its message to the client.
-        logger.exception("Unhandled error on %s", request.url.path)
-        return JSONResponse(
-            status_code=500,
-            content={"detail": "Something went wrong.", "code": "internal_error"},
-        )
+
+class UnexpectedErrorMiddleware:
+    """Turns a bug into `500 internal_error`. FastAPI's own catch-all runs outside the CORS
+    middleware, so browsers can't read its responses. Add this before that middleware."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        has_started = False
+
+        async def send_and_note(message: Message) -> None:
+            nonlocal has_started
+            has_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_and_note)
+        except Exception:
+            if has_started:
+                raise
+            # Log it, and don't leak its message to the client.
+            logger.exception("Unhandled error on %s", scope["path"])
+            response = JSONResponse(
+                status_code=500,
+                content={"detail": "Something went wrong.", "code": "internal_error"},
+            )
+            await response(scope, receive, send)

@@ -6,7 +6,10 @@ from app.features.health.router import router as health_router
 from app.features.songs.router import router as songs_router
 
 
-from app.infra.exceptions.handlers import register_exception_handlers
+from app.infra.exceptions.handlers import (
+    UnexpectedErrorMiddleware,
+    register_exception_handlers,
+)
 from app.infra.settings import settings
 
 
@@ -16,6 +19,8 @@ def create_application() -> FastAPI:
     # loaded by the seeding scripts, never by the API.
     app = FastAPI(title="Song Guesser API")
 
+    # The last one added runs first, so CORS headers reach these errors too.
+    app.add_middleware(UnexpectedErrorMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
