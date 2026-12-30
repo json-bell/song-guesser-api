@@ -119,6 +119,16 @@ game starts and sends the same values with every guess.
   `Cache-Control: no-store`: every call can differ.
 - `404` `no_songs` if the database has no songs.
 
+## `GET /songs/daily`
+
+```json
+{ "song_id": 42, "date": "2027-01-01" }
+```
+
+- Today's song, the same for everyone. `date` is today in UTC: the song changes at midnight UTC.
+- Start it like any other song, with `/game/start/{song_id}`.
+- Sent with `Cache-Control: no-store`, so an old answer isn't reused after midnight.
+
 ## Health
 
 `GET /health/` → `{"msg": "success"}` · `GET /health/db` → `{"database": 1}`
