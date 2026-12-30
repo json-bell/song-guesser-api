@@ -166,7 +166,7 @@ class TestEmbedWords:
         stored = db_session.execute(
             text("SELECT embedding FROM word_embeddings")
         ).scalar_one()
-        assert list(stored) == pytest.approx(vector_300(1))
+        assert stored.to_list() == pytest.approx(vector_300(1))
 
     def test_embeds_only_new_words(self, db_session):
         insert_words(db_session, ["i", "bell"])
