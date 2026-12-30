@@ -16,7 +16,7 @@ class DailyRule:
 # put them in the live database first, then add a rule with a future date. Each rule is a new
 # shuffle, so starting one when a round ends avoids songs coming back early.
 DAILY_RULES = [
-    DailyRule(starts=date(2026, 12, 29), last_id=220),
+    DailyRule(starts=date(2026, 12, 28), last_id=220),
 ]
 
 

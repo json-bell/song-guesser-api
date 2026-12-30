@@ -40,7 +40,7 @@ class TestDailySongId:
         assert {
             str(day): daily_song_id(day)
             for day in [date(2026, 12, 30), date(2027, 1, 1), date(2027, 8, 7)]
-        } == {"2026-12-30": 47, "2027-01-01": 155, "2027-08-07": 155}
+        } == {"2026-12-30": 86, "2027-01-01": 186, "2027-08-07": 119}
 
     def test_each_round_plays_every_song_once_in_a_new_order(self):
         songs = [
